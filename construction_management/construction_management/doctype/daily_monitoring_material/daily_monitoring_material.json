@@ -1,0 +1,219 @@
+{
+ "actions": [],
+ "creation": "2026-11-24 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "material",
+  "item_code",
+  "source_document",
+  "description",
+  "unit",
+  "unit_price",
+  "previous_balance",
+  "delivery_qty",
+  "planned_qty",
+  "consumed_qty",
+  "transfer_out_qty",
+  "qty_to_distribute",
+  "current_balance",
+  "consumption_amount",
+  "previous_consumption_amount",
+  "to_date_consumption_amount",
+  "utilization_section",
+  "work_description",
+  "executed_qty",
+  "standard_consumption",
+  "expected_qty",
+  "consumption_qty",
+  "difference_qty",
+  "difference_pct",
+  "difference_amount",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "material",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Material",
+   "options": "Material"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 0,
+   "label": "Item Code",
+   "options": "Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_document",
+   "fieldtype": "Data",
+   "label": "Source Document",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Description",
+   "reqd": 1
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Unit",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "unit_price",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Unit Price"
+  },
+  {
+   "fieldname": "previous_balance",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Previous Balance"
+  },
+  {
+   "fieldname": "delivery_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Delivery Qty"
+  },
+  {
+   "fieldname": "planned_qty",
+   "fieldtype": "Float",
+   "label": "Planned Qty",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "description": "Planned material qty for this day, from the Weekly Plan."
+  },
+  {
+   "fieldname": "consumed_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Consumed Qty"
+  },
+  {
+   "fieldname": "transfer_out_qty",
+   "fieldtype": "Float",
+   "label": "Transfer Out Qty"
+  },
+  {
+   "fieldname": "qty_to_distribute",
+   "fieldtype": "Float",
+   "label": "Qty to Distribute"
+  },
+  {
+   "fieldname": "current_balance",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Current Balance",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consumption_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Consumption Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_consumption_amount",
+   "fieldtype": "Currency",
+   "label": "Previous Consumption Amount"
+  },
+  {
+   "fieldname": "to_date_consumption_amount",
+   "fieldtype": "Currency",
+   "label": "To Date Consumption Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "utilization_section",
+   "fieldtype": "Section Break",
+   "label": "Utilization Evaluation"
+  },
+  {
+   "fieldname": "work_description",
+   "fieldtype": "Data",
+   "label": "Work Description"
+  },
+  {
+   "fieldname": "executed_qty",
+   "fieldtype": "Float",
+   "label": "Executed Qty"
+  },
+  {
+   "fieldname": "standard_consumption",
+   "fieldtype": "Float",
+   "label": "Standard Consumption"
+  },
+  {
+   "fieldname": "expected_qty",
+   "fieldtype": "Float",
+   "label": "Expected Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consumption_qty",
+   "fieldtype": "Float",
+   "label": "Consumption Qty"
+  },
+  {
+   "fieldname": "difference_qty",
+   "fieldtype": "Float",
+   "label": "Difference Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "difference_pct",
+   "fieldtype": "Percent",
+   "label": "Difference %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "difference_amount",
+   "fieldtype": "Currency",
+   "label": "Difference Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-12 19:30:39.772522",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Daily Monitoring Material",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

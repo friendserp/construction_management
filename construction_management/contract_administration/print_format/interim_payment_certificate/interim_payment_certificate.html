@@ -1,0 +1,277 @@
+{#- Interim Payment Certificate (full workbook): Payment Summary, Summary of Bills, Detailed
+    Statement of Work Done and Measurement Back-up, in the KLC print style (letter head from
+    Header Setting, Times New Roman, bordered bilingual tables, signature block). -#}
+{% if letter_head and not no_letterhead -%}
+{% if print_settings.repeat_header_footer %}
+   <br>  <div class="letter-head">{{ letter_head }}</div>
+{%- endif %}{%- endif %}
+{%- macro m(v) -%}{{ "{:,.2f}".format(v or 0) }}{%- endmacro -%}
+{%- macro q(v) -%}{% if v %}{{ "{:,.3f}".format(v) }}{% endif %}{%- endmacro -%}
+{%- macro pc(v) -%}{{ "{:,.2f}".format(v or 0) }}%{%- endmacro -%}
+{%- macro dt(v) -%}{{ frappe.utils.formatdate(v) if v else "" }}{%- endmacro -%}
+{%- macro th(am, en, w="") -%}<th{% if w %} style="width:{{ w }}"{% endif %}><div>{{ am }}</div><div class="en">{{ en }}</div></th>{%- endmacro -%}
+{%- macro heading(am, en) -%}<div class="ipc-heading">{{ am }} / {{ en }}</div>{%- endmacro -%}
+{%- macro info() -%}
+<div class="ipc-info">
+	<div>
+		<div>{{ _("Project") }}: <u><b>{{ doc.project }}</b></u></div>
+		<div>{{ _("Employer") }}: <u><b>{{ doc.employer or "" }}</b></u></div>
+		<div>{{ _("Engineer") }}: <u><b>{{ doc.consultant or "" }}</b></u></div>
+		<div>{{ _("Contractor") }}: <u><b>{{ doc.contractor or "" }}</b></u></div>
+	</div>
+	<div>
+		<div>{{ _("Contract No") }}: <u><b>{{ doc.contract_no or "" }}</b></u></div>
+		<div>{{ _("Period") }}: <u><b>{{ dt(doc.from_date) }} – {{ dt(doc.to_date) }}</b></u></div>
+		<div>{{ _("IPC No") }}: <u><b>{{ "%02d"|format(doc.ipc_no or 0) }}</b></u></div>
+	</div>
+	<div>
+		<div>{{ _("No") }}: <u><b>{{ doc.name }}</b></u></div>
+		<div>{{ _("Date") }}: <u><b>{{ dt(doc.certificate_date) }}</b></u></div>
+	</div>
+</div>
+{%- endmacro -%}
+{%- macro signer(label, user) -%}
+{% set u = frappe.db.get_value("User", user, ["full_name", "attach_signature"], as_dict=True) if user else None %}
+<div class="s1">
+	<div style="display:flex; align-items:center;"><p>{{ label }}: </p><b>{{ u.full_name if u else "" }}</b></div>
+	<div style="display:flex;">
+		<p><b>{{ _("Signature") }}</b></p>
+		<div style="text-align:center;">
+			{% if u and u.attach_signature %}<img src="{{ u.attach_signature }}" style="height:50px;">
+			{% else %}<div style="border-bottom:1px solid #000; width:100px; height:30px;"></div>{% endif %}
+		</div>
+	</div>
+</div>
+{%- endmacro -%}
+{%- macro signatures() -%}
+<div class="ipc-sign">
+	{{ signer(_("Prepared By"), doc.prepared_by) }}
+	{{ signer(_("Checked By"), doc.checked_by) }}
+	{{ signer(_("Approved By"), doc.approved_by) }}
+</div>
+{%- endmacro -%}
+
+<style>
+	.ipc { margin: 0 auto; font-size: 11px; padding: 0 40px 40px 40px; font-family: 'Times New Roman', Times, serif; color: #000; }
+	.ipc table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+	.ipc th { border: 1px solid #000; padding: 3px; font-weight: bold; color: #000; text-align: center; background-color: #f0f0f0; }
+	.ipc th .en { font-weight: 600; }
+	.ipc td { border: 1px solid #000; padding: 2px 4px; word-wrap: break-word; vertical-align: top; }
+	.ipc .r { text-align: right; white-space: nowrap; }
+	.ipc .c { text-align: center; }
+	.ipc .b td { font-weight: bold; }
+	.ipc .tot td { font-weight: bold; background-color: #f0f0f0; }
+	.ipc .bill td { font-weight: bold; }
+	.ipc .ipc-info { display: flex; justify-content: space-between; padding-top: 8px; }
+	.ipc .ipc-heading { text-align: center; font-weight: bold; font-size: 13px; text-decoration: underline; margin: 12px 0 4px; }
+	.ipc .ipc-sign { display: flex; justify-content: space-between; text-align: center; padding-top: 40px; }
+	.ipc .ipc-sign p { margin: 0 4px 0 0; }
+	.ipc .draft { text-align: center; font-weight: bold; color: #b00; margin-top: 6px; }
+	.ipc .muted { color: #444; font-style: italic; }
+	.ipc .detail { table-layout: fixed; font-size: 9.5px; }
+</style>
+
+<div class="ipc">
+	{#- ============================ 1. PAYMENT SUMMARY ============================ #}
+	{{ info() }}
+	{% if doc.docstatus == 0 %}<div class="draft">{{ _("DRAFT – not certified") }}{% if doc.include_draft_reports %} · {{ _("quantities include draft Daily Monitoring reports") }}{% endif %}</div>{% endif %}
+
+	<table style="table-layout:fixed;">
+		<tr>
+			<td style="width:28%">{{ _("Contract Amount (excl. VAT)") }}</td><td class="r" style="width:22%"><b>{{ m(doc.contract_amount) }}</b></td>
+			<td style="width:28%">{{ _("Contract Period (Days)") }}</td><td class="r">{{ doc.contract_period_days or "" }}</td>
+		</tr>
+		<tr>
+			<td>{{ _("Commencement Date") }}</td><td class="r">{{ dt(doc.commencement_date) }}</td>
+			<td>{{ _("Completion Date") }}</td><td class="r">{{ dt(doc.completion_date) }}</td>
+		</tr>
+		<tr>
+			<td>{{ _("Time Elapsed") }}</td><td class="r">{{ pc(doc.time_elapsed_pct) }}</td>
+			<td>{{ _("Work Certified To Date") }}</td><td class="r">{{ pc(doc.work_certified_pct) }}</td>
+		</tr>
+	</table>
+
+	{{ heading("የክፍያ ማጠቃለያ", _("PAYMENT SUMMARY")) }}
+	<table style="table-layout:fixed;">
+		<thead>
+			<tr>
+				{{ th("ተ.ቁ", "Ref", "6%") }}
+				{{ th("ዝርዝር", "Description") }}
+				{{ th("ቀደም ሲል", "Previous", "17%") }}
+				{{ th("በዚህ ወቅት", "This Period", "17%") }}
+				{{ th("እስከ ዛሬ", "To Date", "17%") }}
+			</tr>
+		</thead>
+		<tbody>
+			{% for row in doc.summary_lines %}
+			<tr class="{{ 'tot' if row.line_type == 'Net' else ('b' if row.line_type == 'Subtotal' else '') }}">
+				<td class="c">{{ row.code }}</td>
+				<td>{{ row.description }}</td>
+				<td class="r">{{ m(row.previous_amount) }}</td>
+				<td class="r">{{ m(row.this_amount) }}</td>
+				<td class="r">{{ m(row.to_date_amount) }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+
+	<div id="totals" style="text-align:end; padding-top:6px;">
+		<p style="margin:2px 0"><b>ድምር ከቫት በፊት / Net Payment excl. VAT:</b> <u>{{ m(doc.net_due_excl_vat) }}</u></p>
+		<p style="margin:2px 0"><b>ቫት / VAT {{ "%g"|format(doc.vat_pct or 0) }}%:</b> <u>{{ m(doc.vat_amount) }}</u></p>
+		<p style="margin:2px 0"><b>ጠቅላላ ከቫት ጋር / Total Payment Due incl. VAT:</b> <u>{{ m(doc.net_due_incl_vat) }}</u></p>
+	</div>
+	<p><b>{{ _("In words") }}:</b> {{ doc.amount_in_words or "" }}</p>
+	{% if doc.remarks %}<p><b>{{ _("Remarks") }}:</b> {{ doc.remarks }}</p>{% endif %}
+	{{ signatures() }}
+
+	{#- ============================ 2. SUMMARY OF BILLS ============================ #}
+	<div class="page-break"></div>
+	{{ info() }}
+	{{ heading("የቢሎች ማጠቃለያ", _("SUMMARY OF BILLS")) }}
+	<table style="table-layout:fixed;">
+		<thead>
+			<tr>
+				{{ th("ቢል", "Bill", "22%") }}
+				{{ th("የውል ዋጋ", "Contract Amount") }}
+				{{ th("ቀደም ሲል", "Previous") }}<th style="width:6%">%</th>
+				{{ th("በዚህ ወቅት", "This Period") }}<th style="width:6%">%</th>
+				{{ th("እስከ ዛሬ", "To Date") }}<th style="width:6%">%</th>
+				{{ th("ቀሪ", "Remaining") }}
+			</tr>
+		</thead>
+		<tbody>
+			{% set t = namespace(contract=0, previous=0, this=0, to_date=0, remaining=0) %}
+			{% for b in doc.bill_summary %}
+			{% set t.contract = t.contract + (b.contract_amount or 0) %}
+			{% set t.previous = t.previous + (b.previous_amount or 0) %}
+			{% set t.this = t.this + (b.this_amount or 0) %}
+			{% set t.to_date = t.to_date + (b.to_date_amount or 0) %}
+			{% set t.remaining = t.remaining + (b.remaining_amount or 0) %}
+			<tr>
+				<td>{{ b.bill_description }}</td>
+				<td class="r">{{ m(b.contract_amount) }}</td>
+				<td class="r">{{ m(b.previous_amount) }}</td><td class="r">{{ pc(b.previous_pct) }}</td>
+				<td class="r">{{ m(b.this_amount) }}</td><td class="r">{{ pc(b.this_pct) }}</td>
+				<td class="r">{{ m(b.to_date_amount) }}</td><td class="r">{{ pc(b.to_date_pct) }}</td>
+				<td class="r">{{ m(b.remaining_amount) }}</td>
+			</tr>
+			{% endfor %}
+			<tr class="tot">
+				<td>ድምር / {{ _("Total") }}</td>
+				<td class="r">{{ m(t.contract) }}</td>
+				<td class="r">{{ m(t.previous) }}</td><td class="r">{{ pc(t.previous / t.contract * 100 if t.contract else 0) }}</td>
+				<td class="r">{{ m(t.this) }}</td><td class="r">{{ pc(t.this / t.contract * 100 if t.contract else 0) }}</td>
+				<td class="r">{{ m(t.to_date) }}</td><td class="r">{{ pc(t.to_date / t.contract * 100 if t.contract else 0) }}</td>
+				<td class="r">{{ m(t.remaining) }}</td>
+			</tr>
+		</tbody>
+	</table>
+	<p>
+		<b>{{ _("Contract Terms") }}:</b>
+		{{ _("VAT") }} {{ "%g"|format(doc.vat_pct or 0) }}% ·
+		{{ _("Retention") }} {{ "%g"|format(doc.retention_pct or 0) }}% ·
+		{{ _("Advance") }} {{ "%g"|format(doc.advance_pct or 0) }}% ·
+		{{ _("Advance repayment") }} {{ "%g"|format(doc.advance_repayment_pct or 0) }}% ·
+		{{ _("Contingency") }} {{ "%g"|format(doc.contingency_pct or 0) }}%
+	</p>
+	{{ signatures() }}
+
+	{#- ============================ 3. DETAILED STATEMENT ============================ #}
+	<div class="page-break"></div>
+	{{ info() }}
+	{{ heading("የተሰሩ ሥራዎች ዝርዝር", _("DETAILED STATEMENT OF WORK DONE")) }}
+	<table class="detail">
+		<thead>
+			<tr>
+				{{ th("የክፍያ ቁጥር", "Pay Item", "7%") }}
+				{{ th("ዝርዝር መግለጫ", "Description", "25%") }}
+				{{ th("መለኪያ", "Unit", "5%") }}
+				{{ th("የአንዱ ዋጋ", "Rate", "8%") }}
+				{{ th("የውል ብዛት", "Contract Qty", "7%") }}
+				{{ th("ቀደም ሲል", "Prev. Qty", "7%") }}
+				{{ th("በዚህ ወቅት", "This Qty", "7%") }}
+				{{ th("እስከ ዛሬ", "To-date Qty", "7%") }}
+				{{ th("ቀደም ሲል", "Prev. Amount", "9%") }}
+				{{ th("በዚህ ወቅት", "This Amount", "9%") }}
+				{{ th("እስከ ዛሬ", "To-date Amount", "9%") }}
+			</tr>
+		</thead>
+		<tbody>
+			{% for b in doc.bill_summary %}
+			<tr class="bill"><td colspan="11">{{ b.bill_description }}</td></tr>
+			{% for row in doc.items if (row.bill or "") == (b.bill or "") %}
+			<tr>
+				<td>{{ row.pay_item_no or "" }}</td>
+				<td>{% if row.measured %}<span class="muted">[{{ _("measured") }}]</span> {% endif %}{{ (row.description or row.task)|truncate(140) }}</td>
+				<td class="c">{{ row.unit or "" }}</td>
+				<td class="r">{{ m(row.rate) }}</td>
+				<td class="r">{{ q(row.contract_qty) }}</td>
+				<td class="r">{{ q(row.previous_qty) }}</td>
+				<td class="r">{{ q(row.this_qty) }}</td>
+				<td class="r">{{ q(row.to_date_qty) }}</td>
+				<td class="r">{% if row.previous_amount %}{{ m(row.previous_amount) }}{% endif %}</td>
+				<td class="r">{% if row.this_amount %}{{ m(row.this_amount) }}{% endif %}</td>
+				<td class="r">{% if row.to_date_amount %}{{ m(row.to_date_amount) }}{% endif %}</td>
+			</tr>
+			{% endfor %}
+			<tr class="tot">
+				<td colspan="8" class="r">ድምር / {{ _("Total") }} {{ b.bill_description }}</td>
+				<td class="r">{{ m(b.previous_amount) }}</td>
+				<td class="r">{{ m(b.this_amount) }}</td>
+				<td class="r">{{ m(b.to_date_amount) }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+
+	{#- ============================ 4. MEASUREMENT BACK-UP ============================ #}
+	{% if doc.measurements %}
+	<div class="page-break"></div>
+	{{ info() }}
+	{{ heading("የልኬት ማስረጃ", _("MEASUREMENT BACK-UP")) }}
+	{% for task, rows in doc.measurements|groupby("task") %}
+	{% set item = (doc.items|selectattr("task", "equalto", task)|first) %}
+	<p style="margin:10px 0 0"><b>{{ item.pay_item_no if item else "" }} – {{ item.description if item else task }} ({{ item.unit if item else "" }})</b></p>
+	<table style="table-layout:fixed;">
+		<thead>
+			<tr>
+				{{ th("ተ.ቁ", "S.N", "5%") }}
+				{{ th("ከ (ኪ.ሜ)", "From (Km)", "8%") }}
+				{{ th("እስከ (ኪ.ሜ)", "To (Km)", "8%") }}
+				{{ th("ጎን", "Side", "6%") }}
+				{{ th("ቦታ / መግለጫ", "Location / Description") }}
+				{{ th("ብዛት", "No.", "6%") }}
+				{{ th("ርዝመት", "Length", "8%") }}
+				{{ th("ስፋት", "Width", "8%") }}
+				{{ th("ጥልቀት", "Depth", "8%") }}
+				{{ th("ብዜት", "Factor", "7%") }}
+				{{ th("መጠን", "Quantity", "10%") }}
+			</tr>
+		</thead>
+		<tbody>
+			{% set mt = namespace(total=0) %}
+			{% for row in rows %}
+			{% set mt.total = mt.total + (row.quantity or 0) %}
+			<tr>
+				<td class="c">{{ loop.index }}</td>
+				<td class="c">{{ row.from_station or "" }}</td>
+				<td class="c">{{ row.to_station or "" }}</td>
+				<td class="c">{{ row.side or "" }}</td>
+				<td>{{ row.location or "" }}{% if row.remarks %} <span class="muted">{{ row.remarks }}</span>{% endif %}</td>
+				<td class="r">{{ q(row.number) }}</td>
+				<td class="r">{{ q(row.length) }}</td>
+				<td class="r">{{ q(row.width) }}</td>
+				<td class="r">{{ q(row.depth) }}</td>
+				<td class="r">{{ q(row.factor) }}</td>
+				<td class="r">{{ q(row.quantity) }}</td>
+			</tr>
+			{% endfor %}
+			<tr class="tot"><td colspan="10" class="r">ድምር / {{ _("Total this period") }}</td><td class="r">{{ q(mt.total) }}</td></tr>
+		</tbody>
+	</table>
+	{% endfor %}
+	{{ signatures() }}
+	{% endif %}
+
+	<p style="margin: 5px 0; text-align: center; font-size: 9px; padding-top: 5px;">{{ _("Please Make Sure That This is The Correct Issue Before Use") }}</p>
+</div>

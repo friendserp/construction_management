@@ -1,0 +1,125 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "task",
+  "from_station",
+  "to_station",
+  "side",
+  "location",
+  "column_break_dims",
+  "number",
+  "length",
+  "width",
+  "depth",
+  "factor",
+  "quantity",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "task",
+   "fieldtype": "Link",
+   "label": "Pay Item",
+   "options": "Task",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "from_station",
+   "fieldtype": "Data",
+   "label": "From (Km)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "to_station",
+   "fieldtype": "Data",
+   "label": "To (Km)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "side",
+   "fieldtype": "Select",
+   "label": "Side",
+   "options": "\nLHS\nRHS\nBoth\nCL",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "label": "Description / Location"
+  },
+  {
+   "fieldname": "column_break_dims",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "number",
+   "fieldtype": "Float",
+   "label": "No.",
+   "default": "1",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "length",
+   "fieldtype": "Float",
+   "label": "Length (m)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "width",
+   "fieldtype": "Float",
+   "label": "Width (m)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "depth",
+   "fieldtype": "Float",
+   "label": "Depth / Height (m)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "factor",
+   "fieldtype": "Float",
+   "label": "Factor",
+   "default": "1",
+   "description": "e.g. 0.25 for partial demolition"
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "label": "Quantity",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "No. \u00d7 the dimensions given \u00d7 factor. Type it directly when no dimensions apply (e.g. ha measured by survey)."
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "label": "Remarks"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Contract Administration",
+ "name": "IPC Measurement",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

@@ -7,18 +7,20 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "year",
   "task_id",
   "task_name",
   "id_mat",
-  "item1",
   "uom",
-  "column_break_5",
-  "task_duration_in_hour",
-  "working_hour",
+  "consumption_per_unit",
+  "qty_task",
   "qty",
   "unit_rate",
   "total_cost",
+  "year",
+  "item1",
+  "column_break_5",
+  "task_duration_in_hour",
+  "working_hour",
   "column_break_10",
   "start_date",
   "end_date",
@@ -26,19 +28,11 @@
  ],
  "fields": [
   {
-   "columns": 1,
-   "fieldname": "year",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "in_list_view": 1,
-   "label": "Year"
-  },
-  {
    "columns": 2,
    "fieldname": "task_id",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Task Id",
+   "label": "Task",
    "options": "Task"
   },
   {
@@ -46,21 +40,17 @@
    "fieldname": "task_name",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Task Name"
+   "label": "Description",
+   "read_only": 1,
+   "fetch_from": "task_id.subject"
   },
   {
    "columns": 1,
    "fieldname": "id_mat",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Material ID",
+   "label": "Material",
    "options": "Material"
-  },
-  {
-   "columns": 2,
-   "fieldname": "item1",
-   "fieldtype": "Data",
-   "label": "Material Type"
   },
   {
    "columns": 1,
@@ -71,27 +61,30 @@
    "options": "UOM"
   },
   {
-   "fieldname": "column_break_5",
-   "fieldtype": "Column Break"
-  },
-  {
-   "columns": 1,
-   "fieldname": "task_duration_in_hour",
+   "fieldname": "consumption_per_unit",
    "fieldtype": "Float",
+   "label": "Consumption per Unit",
    "in_list_view": 1,
-   "label": "Duration in days"
+   "columns": 1,
+   "description": "Material qty per one unit of the task (from the Task material table or CBD)."
   },
   {
-   "fieldname": "working_hour",
+   "fieldname": "qty_task",
    "fieldtype": "Float",
-   "label": "working hour"
+   "label": "Task Qty",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Planned qty of the task this week (from the Tasks tab)."
   },
   {
    "columns": 1,
    "fieldname": "qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Quantity"
+   "label": "Total Qty (Week)",
+   "read_only": 1,
+   "description": "Planned task qty × consumption per unit."
   },
   {
    "columns": 1,
@@ -105,7 +98,43 @@
    "fieldname": "total_cost",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Total Cost"
+   "label": "Total Cost",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "year",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "in_list_view": 0,
+   "label": "Year"
+  },
+  {
+   "columns": 2,
+   "fieldname": "item1",
+   "fieldtype": "Data",
+   "label": "Material Name",
+   "read_only": 1,
+   "fetch_from": "id_mat.item"
+  },
+  {
+   "fieldname": "column_break_5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "columns": 1,
+   "fieldname": "task_duration_in_hour",
+   "fieldtype": "Float",
+   "in_list_view": 0,
+   "label": "Duration in days",
+   "hidden": 1
+  },
+  {
+   "fieldname": "working_hour",
+   "fieldtype": "Float",
+   "label": "working hour",
+   "hidden": 1,
+   "in_list_view": 0
   },
   {
    "fieldname": "column_break_10",
@@ -115,26 +144,29 @@
    "columns": 1,
    "fieldname": "start_date",
    "fieldtype": "Date",
-   "label": "Start Date"
+   "label": "Start Date",
+   "hidden": 1
   },
   {
    "columns": 1,
    "fieldname": "end_date",
    "fieldtype": "Date",
-   "label": "End Date"
+   "label": "End Date",
+   "hidden": 1
   },
   {
    "fieldname": "uf",
    "fieldtype": "Float",
    "hidden": 1,
-   "label": "uf"
+   "label": "uf",
+   "in_list_view": 0
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-10-13 15:00:00.000000",
+ "modified": "2026-12-12 18:57:13.022502",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Task Material Scheduling",

@@ -1,0 +1,165 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 0,
+ "autoname": "field:task",
+ "creation": "2026-12-12 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "task",
+  "task_subject",
+  "pay_item_no",
+  "project",
+  "column_break_task",
+  "task_unit",
+  "task_unit_rate",
+  "total_price_share",
+  "remaining_price_share",
+  "section_operations",
+  "operations",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "task",
+   "fieldtype": "Link",
+   "label": "Pay Item (Task)",
+   "options": "Task",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "task_subject",
+   "fieldtype": "Data",
+   "label": "Pay Item Description",
+   "fetch_from": "task.subject",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pay_item_no",
+   "fieldtype": "Data",
+   "label": "Pay Item No",
+   "fetch_from": "task.custom_pay_item_no",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "options": "Project",
+   "fetch_from": "task.project",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_task",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "task_unit",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "UOM",
+   "fetch_from": "task.custom_unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "task_unit_rate",
+   "fieldtype": "Currency",
+   "label": "Pay Item Unit Rate",
+   "fetch_from": "task.custom_unit_rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_price_share",
+   "fieldtype": "Currency",
+   "label": "Total Price Share",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "remaining_price_share",
+   "fieldtype": "Currency",
+   "label": "Still to Assign",
+   "read_only": 1,
+   "description": "Unit rate \u2212 total price share. Should be 0."
+  },
+  {
+   "fieldname": "section_operations",
+   "fieldtype": "Section Break",
+   "label": "Operations"
+  },
+  {
+   "fieldname": "operations",
+   "fieldtype": "Table",
+   "label": "Operations",
+   "options": "Work Operation Item",
+   "reqd": 1,
+   "description": "Each machine records only its own output on its operation. The price shares add up to the pay item unit rate."
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-12 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Work Operation",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Projects Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Projects User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "task_subject,pay_item_no",
+ "show_title_field_in_link": 1,
+ "title_field": "task_subject",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

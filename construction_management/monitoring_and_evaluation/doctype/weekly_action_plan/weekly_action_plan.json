@@ -22,20 +22,33 @@
   "start_time",
   "end_time",
   "fuel_price",
+  "tab_action_plan",
   "section_break_3",
   "action_plan_items",
+  "total_expected_amount",
+  "tab_manpower",
   "section_break_manpower",
   "manpower_items",
+  "total_manpower_amount",
+  "tab_material",
   "section_break_material",
   "material_items",
+  "total_material_amount",
+  "tab_equipment",
   "section_break_equipment",
   "equipment_items",
+  "total_equipment_amount",
+  "tab_subcontractor",
   "section_break_subcontractor",
   "subcontractor_items",
+  "tab_misc",
   "section_break_misc",
   "miscellaneous_items",
+  "total_misc_amount",
+  "tab_timesheets",
   "section_break_timesheets",
   "timesheet_entries",
+  "tab_monitoring",
   "section_break_monitoring",
   "daily_summaries",
   "section_break_week_variance",
@@ -329,12 +342,82 @@
    "options": "Weekly Action Plan",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "tab_action_plan",
+   "fieldtype": "Tab Break",
+   "label": "Action Plan"
+  },
+  {
+   "fieldname": "tab_manpower",
+   "fieldtype": "Tab Break",
+   "label": "Manpower"
+  },
+  {
+   "fieldname": "tab_material",
+   "fieldtype": "Tab Break",
+   "label": "Material"
+  },
+  {
+   "fieldname": "tab_equipment",
+   "fieldtype": "Tab Break",
+   "label": "Equipment"
+  },
+  {
+   "fieldname": "tab_subcontractor",
+   "fieldtype": "Tab Break",
+   "label": "Subcontractor"
+  },
+  {
+   "fieldname": "tab_misc",
+   "fieldtype": "Tab Break",
+   "label": "Miscellaneous"
+  },
+  {
+   "fieldname": "tab_timesheets",
+   "fieldtype": "Tab Break",
+   "label": "Timesheets"
+  },
+  {
+   "fieldname": "tab_monitoring",
+   "fieldtype": "Tab Break",
+   "label": "Monitoring & Variance"
+  },
+  {
+   "fieldname": "total_expected_amount",
+   "fieldtype": "Currency",
+   "label": "Total Expected Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_manpower_amount",
+   "fieldtype": "Currency",
+   "label": "Total Manpower Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_material_amount",
+   "fieldtype": "Currency",
+   "label": "Total Material Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_equipment_amount",
+   "fieldtype": "Currency",
+   "label": "Total Equipment Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_misc_amount",
+   "fieldtype": "Currency",
+   "label": "Total Misc Amount",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-05-11 13:22:00.000000",
+ "modified": "2026-12-05 00:00:00",
  "modified_by": "Administrator",
  "module": "Monitoring and Evaluation",
  "name": "Weekly Action Plan",

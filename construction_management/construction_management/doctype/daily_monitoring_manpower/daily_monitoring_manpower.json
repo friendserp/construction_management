@@ -1,0 +1,165 @@
+{
+ "actions": [],
+ "creation": "2026-11-24 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "labor",
+  "employee_type",
+  "source_document",
+  "description",
+  "unit",
+  "planned_qty",
+  "qty_previous",
+  "quantity",
+  "qty_to_date",
+  "daily_salary",
+  "normal_overtime",
+  "sunday_overtime",
+  "holiday_overtime",
+  "pension",
+  "gross_salary",
+  "previous_expense",
+  "this_period_expense",
+  "to_date_expense",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "labor",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Manpower",
+   "options": "Manpower",
+   "reqd": 1
+  },
+  {
+   "fieldname": "employee_type",
+   "fieldtype": "Data",
+   "label": "Employee Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_document",
+   "fieldtype": "Data",
+   "label": "Source Document",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Description",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Unit",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "planned_qty",
+   "fieldtype": "Float",
+   "label": "Planned Qty",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "description": "Planned workers for this day, from the Weekly Plan."
+  },
+  {
+   "fieldname": "qty_previous",
+   "fieldtype": "Float",
+   "in_list_view": 0,
+   "label": "Previous Qty"
+  },
+  {
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Actual Qty"
+  },
+  {
+   "fieldname": "qty_to_date",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "To Date Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_salary",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Daily Salary"
+  },
+  {
+   "fieldname": "normal_overtime",
+   "fieldtype": "Float",
+   "label": "Normal Overtime Hours"
+  },
+  {
+   "fieldname": "sunday_overtime",
+   "fieldtype": "Float",
+   "label": "Sunday Overtime Hours"
+  },
+  {
+   "fieldname": "holiday_overtime",
+   "fieldtype": "Float",
+   "label": "Holiday Overtime Hours"
+  },
+  {
+   "fieldname": "pension",
+   "fieldtype": "Currency",
+   "label": "Pension"
+  },
+  {
+   "fieldname": "gross_salary",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Gross Salary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_expense",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Previous Expense"
+  },
+  {
+   "fieldname": "this_period_expense",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "This Period Expense"
+  },
+  {
+   "fieldname": "to_date_expense",
+   "fieldtype": "Currency",
+   "label": "To Date Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "istable": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-12 19:30:33.191472",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Daily Monitoring Manpower",
+ "owner": "Administrator",
+ "permissions": [],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

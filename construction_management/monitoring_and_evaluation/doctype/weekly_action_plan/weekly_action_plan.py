@@ -8,9 +8,24 @@ from frappe.utils import flt
 
 class WeeklyActionPlan(Document):
 	def validate(self):
+		self._compute_totals()
 		if not self.is_new():
 			self.refresh_timesheet_entries()
 			self.refresh_daily_summaries()
+
+	def _compute_totals(self):
+		self.total_expected_amount = sum(flt(r.expected_amount) for r in (self.action_plan_items or []))
+		self.total_material_amount = sum(flt(r.amount) for r in (self.material_items or []))
+		self.total_manpower_amount = sum(flt(r.amount) for r in (self.manpower_items or []))
+		self.total_equipment_amount = sum(flt(r.total_cost) for r in (self.equipment_items or []))
+		self.total_misc_amount = sum(flt(r.amount) for r in (self.miscellaneous_items or []))
+		revenue = self.total_expected_amount
+		direct = self.total_material_amount + self.total_manpower_amount + self.total_equipment_amount + self.total_misc_amount
+		overhead = direct * flt(self.overhead_percentage) / 100.0
+		self.overhead_amount = overhead
+		self.total_cost = direct + overhead
+		self.total_revenue = revenue
+		self.projected_profit = revenue - self.total_cost
 
 	def refresh_timesheet_entries(self):
 		self.timesheet_entries = []

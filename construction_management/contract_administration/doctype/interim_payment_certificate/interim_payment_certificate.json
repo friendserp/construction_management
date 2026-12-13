@@ -1,0 +1,560 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "project",
+  "ipc_no",
+  "from_date",
+  "to_date",
+  "column_break_head",
+  "certificate_date",
+  "previous_ipc",
+  "include_draft_reports",
+  "company",
+  "currency",
+  "amended_from",
+  "section_parties",
+  "employer",
+  "consultant",
+  "contractor",
+  "contract_no",
+  "column_break_contract",
+  "contract_amount",
+  "commencement_date",
+  "completion_date",
+  "contract_period_days",
+  "time_elapsed_pct",
+  "work_certified_pct",
+  "section_terms",
+  "vat_pct",
+  "retention_pct",
+  "contingency_pct",
+  "column_break_terms",
+  "advance_pct",
+  "advance_repayment_pct",
+  "section_adjustments",
+  "variation_amount",
+  "price_adjustment",
+  "advance_payment",
+  "retention_release",
+  "column_break_adj",
+  "overtime_deduction",
+  "amount_withheld",
+  "amount_released",
+  "material_on_site",
+  "material_recovery",
+  "column_break_other",
+  "other_adjustment",
+  "other_adjustment_description",
+  "tab_items",
+  "items_help",
+  "items",
+  "tab_measurement",
+  "measurements",
+  "tab_summary",
+  "bill_summary",
+  "summary_lines",
+  "section_totals",
+  "work_done_this",
+  "net_due_excl_vat",
+  "column_break_totals",
+  "vat_amount",
+  "net_due_incl_vat",
+  "amount_in_words",
+  "remarks",
+  "section_signatures",
+  "prepared_by",
+  "checked_by",
+  "column_break_signatures",
+  "approved_by",
+  "letter_head"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Naming Series",
+   "options": "IPC-.YYYY.-",
+   "default": "IPC-.YYYY.-",
+   "hidden": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "options": "Project",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ipc_no",
+   "fieldtype": "Int",
+   "label": "IPC No.",
+   "in_list_view": 1,
+   "description": "Next number of the project when left empty."
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "Period From",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "Period To",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "certificate_date",
+   "fieldtype": "Date",
+   "label": "Certificate Date",
+   "default": "Today"
+  },
+  {
+   "fieldname": "previous_ipc",
+   "fieldtype": "Link",
+   "label": "Previous IPC",
+   "options": "Interim Payment Certificate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "include_draft_reports",
+   "fieldtype": "Check",
+   "label": "Include Draft Reports",
+   "default": "0",
+   "description": "Also count draft Daily Monitoring reports when getting quantities (to preview the certificate before the reports are submitted). Cancelled reports never count."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "fetch_from": "project.company",
+   "fetch_if_empty": 1,
+   "description": "The contractor. Used by the letter head on the print."
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "default": "ETB"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Interim Payment Certificate",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "section_parties",
+   "fieldtype": "Section Break",
+   "label": "Contract",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "employer",
+   "fieldtype": "Data",
+   "label": "Employer"
+  },
+  {
+   "fieldname": "consultant",
+   "fieldtype": "Data",
+   "label": "Employer's Representative / Consultant"
+  },
+  {
+   "fieldname": "contractor",
+   "fieldtype": "Data",
+   "label": "Contractor"
+  },
+  {
+   "fieldname": "contract_no",
+   "fieldtype": "Data",
+   "label": "Contract No."
+  },
+  {
+   "fieldname": "column_break_contract",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contract_amount",
+   "fieldtype": "Currency",
+   "label": "Contract Amount (excl. VAT)",
+   "options": "currency",
+   "description": "Sum of the BOQ contract amounts.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "commencement_date",
+   "fieldtype": "Date",
+   "label": "Commencement Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "completion_date",
+   "fieldtype": "Date",
+   "label": "Completion Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contract_period_days",
+   "fieldtype": "Int",
+   "label": "Contract Period (Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "time_elapsed_pct",
+   "fieldtype": "Percent",
+   "label": "Time Elapsed %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "work_certified_pct",
+   "fieldtype": "Percent",
+   "label": "Work Certified To Date %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_terms",
+   "fieldtype": "Section Break",
+   "label": "Contract Terms",
+   "collapsible": 1,
+   "description": "Percentages from the contract (Conditions of Contract)."
+  },
+  {
+   "fieldname": "vat_pct",
+   "fieldtype": "Percent",
+   "label": "VAT %",
+   "default": "15"
+  },
+  {
+   "fieldname": "retention_pct",
+   "fieldtype": "Percent",
+   "label": "Retention %",
+   "default": "7",
+   "description": "Of the subtotal (work done + variations + price adjustment)."
+  },
+  {
+   "fieldname": "contingency_pct",
+   "fieldtype": "Percent",
+   "label": "Contingency %",
+   "default": "10",
+   "description": "Shown on the contract figures only."
+  },
+  {
+   "fieldname": "column_break_terms",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "advance_pct",
+   "fieldtype": "Percent",
+   "label": "Advance Payment %",
+   "default": "20",
+   "description": "Of the contract amount (information)."
+  },
+  {
+   "fieldname": "advance_repayment_pct",
+   "fieldtype": "Percent",
+   "label": "Advance Repayment %",
+   "default": "0",
+   "description": "Recovered from each IPC's work done, until the advance paid is repaid."
+  },
+  {
+   "fieldname": "section_adjustments",
+   "fieldtype": "Section Break",
+   "label": "This Period Additions and Deductions",
+   "description": "Typed amounts of this IPC; previous and to-date come from the earlier IPCs."
+  },
+  {
+   "fieldname": "variation_amount",
+   "fieldtype": "Currency",
+   "label": "Variation Orders",
+   "options": "currency"
+  },
+  {
+   "fieldname": "price_adjustment",
+   "fieldtype": "Currency",
+   "label": "Price Adjustment (Pn)",
+   "options": "currency"
+  },
+  {
+   "fieldname": "advance_payment",
+   "fieldtype": "Currency",
+   "label": "Advance Payment Paid",
+   "options": "currency"
+  },
+  {
+   "fieldname": "retention_release",
+   "fieldtype": "Currency",
+   "label": "Release of Retention",
+   "options": "currency"
+  },
+  {
+   "fieldname": "column_break_adj",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "overtime_deduction",
+   "fieldtype": "Currency",
+   "label": "Engineer Staff Overtime (incl. VAT)",
+   "options": "currency"
+  },
+  {
+   "fieldname": "amount_withheld",
+   "fieldtype": "Currency",
+   "label": "Amount Withheld (Clause 41.4)",
+   "options": "currency"
+  },
+  {
+   "fieldname": "amount_released",
+   "fieldtype": "Currency",
+   "label": "Amount Released (Clause 41.4)",
+   "options": "currency"
+  },
+  {
+   "fieldname": "material_on_site",
+   "fieldtype": "Currency",
+   "label": "Material on Site (Clause 60.3)",
+   "options": "currency"
+  },
+  {
+   "fieldname": "material_recovery",
+   "fieldtype": "Currency",
+   "label": "Recovery of Material on Site",
+   "options": "currency"
+  },
+  {
+   "fieldname": "column_break_other",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "other_adjustment",
+   "fieldtype": "Currency",
+   "label": "Other Addition / Deduction",
+   "options": "currency",
+   "description": "Positive adds, negative deducts (e.g. interest on late payment)."
+  },
+  {
+   "fieldname": "other_adjustment_description",
+   "fieldtype": "Data",
+   "label": "Other Adjustment Description"
+  },
+  {
+   "fieldname": "tab_items",
+   "fieldtype": "Tab Break",
+   "label": "Pay Items"
+  },
+  {
+   "fieldname": "items_help",
+   "fieldtype": "HTML",
+   "label": "Help",
+   "options": "<div class=\"text-muted small\">\"Get Quantities from Daily Monitoring\" lists the BOQ pay items with this period&#39;s executed qty from the submitted Daily Monitoring reports. Edit <b>This Period Qty</b> to what the Engineer certifies, or add measurement rows in the Measurement tab.</div>"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Pay Items",
+   "options": "IPC Item"
+  },
+  {
+   "fieldname": "tab_measurement",
+   "fieldtype": "Tab Break",
+   "label": "Measurement"
+  },
+  {
+   "fieldname": "measurements",
+   "fieldtype": "Table",
+   "label": "Measurement Back-up",
+   "options": "IPC Measurement",
+   "description": "This period's measured quantities by location. The rows of a pay item add up to its This Period Qty."
+  },
+  {
+   "fieldname": "tab_summary",
+   "fieldtype": "Tab Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "bill_summary",
+   "fieldtype": "Table",
+   "label": "Summary of Bills",
+   "options": "IPC Bill Summary"
+  },
+  {
+   "fieldname": "summary_lines",
+   "fieldtype": "Table",
+   "label": "Payment Summary",
+   "options": "IPC Summary Line"
+  },
+  {
+   "fieldname": "section_totals",
+   "fieldtype": "Section Break",
+   "label": "Amount Due"
+  },
+  {
+   "fieldname": "work_done_this",
+   "fieldtype": "Currency",
+   "label": "Work Done This Period",
+   "options": "currency",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "net_due_excl_vat",
+   "fieldtype": "Currency",
+   "label": "Net Payment Due (excl. VAT)",
+   "options": "currency",
+   "bold": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_totals",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vat_amount",
+   "fieldtype": "Currency",
+   "label": "VAT This Period",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "net_due_incl_vat",
+   "fieldtype": "Currency",
+   "label": "Total Payment Due (incl. VAT)",
+   "options": "currency",
+   "bold": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount_in_words",
+   "fieldtype": "Small Text",
+   "label": "Amount in Words",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "section_signatures",
+   "fieldtype": "Section Break",
+   "label": "Signatures & Print"
+  },
+  {
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "label": "Prepared By",
+   "options": "User",
+   "default": "__user",
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "checked_by",
+   "fieldtype": "Link",
+   "label": "Checked By",
+   "options": "User",
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "column_break_signatures",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "letter_head",
+   "fieldtype": "Link",
+   "label": "Letter Head",
+   "options": "Letter Head",
+   "print_hide": 1,
+   "description": "Defaults to the company's default letter head.",
+   "allow_on_submit": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 20:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "Contract Administration",
+ "name": "Interim Payment Certificate",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "is_submittable": 1,
+ "track_changes": 1,
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Projects Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 0,
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Projects User",
+   "share": 1,
+   "submit": 0,
+   "write": 1
+  }
+ ],
+ "title_field": "project",
+ "show_title_field_in_link": 0,
+ "search_fields": "project,ipc_no",
+ "allow_import": 0
+}

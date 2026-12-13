@@ -4,16 +4,33 @@
    "card": "Construction Projects"
   },
   {
+   "card": "Weekly Plans"
+  },
+  {
+   "card": "Submitted Daily Reports"
+  },
+  {
+   "card": "Executed Amount"
+  },
+  {
+   "card": "Certified Work"
+  },
+  {
    "card": "Purchased Bids"
   },
   {
    "card": "Active Subcontract Agreements"
-  },
-  {
-   "card": "Daily Report Profit"
   }
  ],
  "charts": [
+  {
+   "chart": "Executed Amount by Project",
+   "width": "Half"
+  },
+  {
+   "chart": "Certified Work by Project",
+   "width": "Half"
+  },
   {
    "chart": "Construction Project Trend",
    "width": "Full"
@@ -26,7 +43,7 @@
  "idx": 0,
  "is_default": 0,
  "is_standard": 1,
- "modified": "2026-06-22 12:11:33.227212",
+ "modified": "2026-12-13 18:06:12.945503",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Construction Management",

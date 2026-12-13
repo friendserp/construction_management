@@ -378,5 +378,5 @@ def run():
     print(f"total contract amount = {sum_amounts(DATA):,.2f}")
     print("DONE")
 
-
-run()
+# Run explicitly, never on import (importing used to delete and re-create every task of the project):
+#   bench --site klc execute construction_management.scripts.setup_furi_hanna_boq_with_cbd.run

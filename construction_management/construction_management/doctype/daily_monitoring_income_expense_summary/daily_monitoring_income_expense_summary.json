@@ -1,0 +1,23 @@
+{
+ "actions": [], "creation": "2026-11-24 12:00:00.000000", "doctype": "DocType", "editable_grid": 1, "engine": "InnoDB",
+ "field_order": ["section","bill_no","item","previous_plan_amount","current_plan_amount","to_date_plan_amount","previous_income_amount","current_income_amount","to_date_income_amount","previous_expense_amount","current_expense_amount","to_date_expense_amount","current_profit","to_date_profit","margin_pct","execution_share_pct"],
+ "fields": [
+  {"fieldname":"section","fieldtype":"Select","in_list_view":1,"label":"Section","options":"Income\nExpense\nBill\nTotal"},
+  {"fieldname":"bill_no","fieldtype":"Data","in_list_view":1,"label":"Bill No"},
+  {"fieldname":"item","fieldtype":"Data","in_list_view":1,"label":"Item"},
+  {"fieldname":"previous_plan_amount","fieldtype":"Currency","label":"Previous Plan Amount"},
+  {"fieldname":"current_plan_amount","fieldtype":"Currency","label":"Current Plan Amount"},
+  {"fieldname":"to_date_plan_amount","fieldtype":"Currency","label":"To Date Plan Amount"},
+  {"fieldname":"previous_income_amount","fieldtype":"Currency","in_list_view":1,"label":"Previous Income"},
+  {"fieldname":"current_income_amount","fieldtype":"Currency","in_list_view":1,"label":"Current Income"},
+  {"fieldname":"to_date_income_amount","fieldtype":"Currency","label":"To Date Income"},
+  {"fieldname":"previous_expense_amount","fieldtype":"Currency","label":"Previous Expense"},
+  {"fieldname":"current_expense_amount","fieldtype":"Currency","in_list_view":1,"label":"Current Expense"},
+  {"fieldname":"to_date_expense_amount","fieldtype":"Currency","label":"To Date Expense"},
+  {"fieldname":"current_profit","fieldtype":"Currency","in_list_view":1,"label":"Current Profit","read_only":1},
+  {"fieldname":"to_date_profit","fieldtype":"Currency","label":"To Date Profit","read_only":1},
+  {"fieldname":"margin_pct","fieldtype":"Percent","in_list_view":1,"label":"Margin %","read_only":1},
+  {"fieldname":"execution_share_pct","fieldtype":"Percent","label":"Execution Share %","read_only":1}
+ ],
+ "grid_page_length": 50, "index_web_pages_for_search": 1, "istable": 1, "links": [], "modified": "2026-11-24 12:00:00.000000", "modified_by": "Administrator", "module": "Construction Management", "name": "Daily Monitoring Income Expense Summary", "owner": "Administrator", "permissions": [{"create":1,"delete":1,"read":1,"role":"System Manager","write":1}], "quick_entry": 1, "row_format": "Dynamic", "rows_threshold_for_grid_search": 20, "sort_field": "modified", "sort_order": "DESC", "states": [], "track_changes": 1
+}

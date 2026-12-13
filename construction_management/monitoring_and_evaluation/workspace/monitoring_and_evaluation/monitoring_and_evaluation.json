@@ -9,7 +9,7 @@
    "label": "Profit vs Cost Trend"
   }
  ],
- "content": "[{\"id\": \"monitoring_&_evaluat\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h3\\\"><b>Monitoring & Evaluation</b></span>\", \"col\": 12}}, {\"id\": \"daily_resource_reports_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Daily Resource Reports Trend\", \"col\": 6}}, {\"id\": \"profit_vs_cost_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Profit vs Cost Trend\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"monitoring_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Monitoring Process Flow\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"weekly_action_plans\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Weekly Action Plans\", \"col\": 3}}, {\"id\": \"daily_resource_reports\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Resource Reports\", \"col\": 3}}, {\"id\": \"daily_report_profit\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Report Profit\", \"col\": 3}}, {\"id\": \"daily_report_cost\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Report Cost\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Live Lists</b></span>\", \"col\": 12}}, {\"id\": \"this_week_plans\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"This Week Plans\", \"col\": 4}}, {\"id\": \"recent_daily_reports\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Daily Reports\", \"col\": 4}}, {\"id\": \"equipment_reports\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Equipment Reports\", \"col\": 4}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Actions</b></span>\", \"col\": 12}}, {\"id\": \"weekly_action_plan\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Weekly Action Plan\", \"col\": 3}}, {\"id\": \"daily_resource_report\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Daily Resource Report\", \"col\": 3}}, {\"id\": \"equipment_expense_report\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Equipment Expense Report\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"weekly_planning\", \"type\": \"card\", \"data\": {\"card_name\": \"Weekly Planning\", \"col\": 4}}, {\"id\": \"daily_monitoring\", \"type\": \"card\", \"data\": {\"card_name\": \"Daily Monitoring\", \"col\": 4}}, {\"id\": \"cost_&_equipment\", \"type\": \"card\", \"data\": {\"card_name\": \"Cost & Equipment\", \"col\": 4}}, {\"id\": \"erpnext_sources\", \"type\": \"card\", \"data\": {\"card_name\": \"ERPNext Sources\", \"col\": 4}}]",
+ "content": "[{\"id\": \"monitoring_&_evaluat\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h3\\\"\\u003e\\u003cb\\u003eMonitoring &amp; Evaluation\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"daily_resource_reports_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Daily Resource Reports Trend\", \"col\": 6}}, {\"id\": \"profit_vs_cost_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Profit vs Cost Trend\", \"col\": 6}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"monitoring_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Monitoring Process Flow\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"weekly_action_plans\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Weekly Action Plans\", \"col\": 3}}, {\"id\": \"daily_resource_reports\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Resource Reports\", \"col\": 3}}, {\"id\": \"daily_report_profit\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Report Profit\", \"col\": 3}}, {\"id\": \"daily_report_cost\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Report Cost\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eLive Lists\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"this_week_plans\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"This Week Plans\", \"col\": 4}}, {\"id\": \"recent_daily_reports\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Daily Reports\", \"col\": 4}}, {\"id\": \"equipment_reports\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Equipment Reports\", \"col\": 4}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eQuick Actions\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"weekly_action_plan\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Weekly Action Plan\", \"col\": 3}}, {\"id\": \"daily_resource_report\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Daily Resource Report\", \"col\": 3}}, {\"id\": \"equipment_expense_report\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Equipment Expense Report\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"weekly_planning\", \"type\": \"card\", \"data\": {\"card_name\": \"Weekly Planning\", \"col\": 4}}, {\"id\": \"daily_monitoring\", \"type\": \"card\", \"data\": {\"card_name\": \"Daily Monitoring\", \"col\": 4}}, {\"id\": \"cost_&_equipment\", \"type\": \"card\", \"data\": {\"card_name\": \"Cost & Equipment\", \"col\": 4}}, {\"id\": \"site_reports_(planning_chain)\", \"type\": \"card\", \"data\": {\"card_name\": \"Site Reports (Planning Chain)\", \"col\": 4}}, {\"id\": \"erpnext_sources\", \"type\": \"card\", \"data\": {\"card_name\": \"ERPNext Sources\", \"col\": 4}}]",
  "creation": "2026-05-24 22:31:21.919761",
  "custom_blocks": [
   {
@@ -87,6 +87,45 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Site Reports (Planning Chain)",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Weekly Plan",
+   "link_count": 0,
+   "link_to": "Weekly Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Daily Monitoring",
+   "link_count": 0,
+   "link_to": "Daily Monitoring",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Weekly Plan vs Actual",
+   "link_count": 0,
+   "link_to": "Weekly Plan vs Actual",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "ERPNext Sources",
    "link_count": 0,
    "link_type": "DocType",
@@ -134,7 +173,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-07-27 11:37:37.195945",
+ "modified": "2026-12-13 18:06:13.688120",
  "modified_by": "Administrator",
  "module": "Monitoring and Evaluation",
  "name": "Monitoring and Evaluation",
@@ -187,7 +226,7 @@
    "role": "System Manager"
   }
  ],
- "sequence_id": 20.0,
+ "sequence_id": 13.0,
  "shortcuts": [
   {
    "doc_view": "",
@@ -220,5 +259,7 @@
    "type": "Dashboard"
   }
  ],
- "title": "Monitoring and Evaluation"
+ "standard": 1,
+ "title": "Monitoring and Evaluation",
+ "type": "Workspace"
 }

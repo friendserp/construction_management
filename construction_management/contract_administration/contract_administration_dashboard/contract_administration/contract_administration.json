@@ -1,6 +1,9 @@
 {
  "cards": [
   {
+   "card": "Certified Work"
+  },
+  {
    "card": "Active Subcontract Agreements"
   },
   {
@@ -12,8 +15,12 @@
  ],
  "charts": [
   {
+   "chart": "Certified Work by Project",
+   "width": "Half"
+  },
+  {
    "chart": "Agreement Value by Project",
-   "width": "Full"
+   "width": "Half"
   }
  ],
  "creation": "2026-05-24 23:26:27.668771",
@@ -23,7 +30,7 @@
  "idx": 0,
  "is_default": 0,
  "is_standard": 1,
- "modified": "2026-06-22 12:11:33.334371",
+ "modified": "2026-12-13 18:06:13.058910",
  "modified_by": "Administrator",
  "module": "Contract Administration",
  "name": "Contract Administration",

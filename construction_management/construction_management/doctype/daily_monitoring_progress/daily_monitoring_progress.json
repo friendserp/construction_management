@@ -1,0 +1,258 @@
+{
+ "actions": [],
+ "creation": "2026-11-24 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "task",
+  "activity",
+  "uom",
+  "planned_qty",
+  "executed_qty",
+  "remarks",
+  "contract_qty",
+  "bill_no",
+  "pay_item",
+  "revised_qty",
+  "accomplishment_pct",
+  "previous_executed_qty",
+  "to_date_executed_qty",
+  "to_date_pct",
+  "planned_variance_pct",
+  "contract_variance_pct",
+  "rate",
+  "planned_amount",
+  "executed_amount",
+  "previous_amount",
+  "to_date_amount",
+  "monthly_section",
+  "month_02",
+  "month_03",
+  "month_04",
+  "month_05",
+  "month_06",
+  "month_07",
+  "month_08",
+  "month_09",
+  "month_10",
+  "month_11",
+  "month_12",
+  "month_01"
+ ],
+ "fields": [
+  {
+   "fieldname": "task",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Task",
+   "options": "Task"
+  },
+  {
+   "fieldname": "executed_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "This Period Executed (D)"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "bill_no",
+   "fieldtype": "Data",
+   "label": "Bill No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pay_item",
+   "fieldtype": "Data",
+   "label": "Pay Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activity",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Activity Description",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Unit",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contract_qty",
+   "fieldtype": "Float",
+   "label": "Contract Qty (A)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revised_qty",
+   "fieldtype": "Float",
+   "label": "Revised Qty (B)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Planned (C)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "accomplishment_pct",
+   "fieldtype": "Percent",
+   "label": "Accomplishment % (D/C)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_executed_qty",
+   "fieldtype": "Float",
+   "label": "Previous Executed Qty (F)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_executed_qty",
+   "fieldtype": "Float",
+   "label": "To Date Executed Qty (G)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_pct",
+   "fieldtype": "Percent",
+   "label": "To Date % (G/A)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_variance_pct",
+   "fieldtype": "Percent",
+   "label": "Planned Problems/Favour %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "contract_variance_pct",
+   "fieldtype": "Percent",
+   "label": "Contract Less/Greater %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "label": "Rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_amount",
+   "fieldtype": "Currency",
+   "label": "Planned Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "executed_amount",
+   "fieldtype": "Currency",
+   "label": "Executed Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_amount",
+   "fieldtype": "Currency",
+   "label": "Previous Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_amount",
+   "fieldtype": "Currency",
+   "label": "To Date Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monthly_section",
+   "fieldtype": "Section Break",
+   "label": "Monthly Distribution (Feb-Jan)"
+  },
+  {
+   "fieldname": "month_02",
+   "fieldtype": "Float",
+   "label": "February"
+  },
+  {
+   "fieldname": "month_03",
+   "fieldtype": "Float",
+   "label": "March"
+  },
+  {
+   "fieldname": "month_04",
+   "fieldtype": "Float",
+   "label": "April"
+  },
+  {
+   "fieldname": "month_05",
+   "fieldtype": "Float",
+   "label": "May"
+  },
+  {
+   "fieldname": "month_06",
+   "fieldtype": "Float",
+   "label": "June"
+  },
+  {
+   "fieldname": "month_07",
+   "fieldtype": "Float",
+   "label": "July"
+  },
+  {
+   "fieldname": "month_08",
+   "fieldtype": "Float",
+   "label": "August"
+  },
+  {
+   "fieldname": "month_09",
+   "fieldtype": "Float",
+   "label": "September"
+  },
+  {
+   "fieldname": "month_10",
+   "fieldtype": "Float",
+   "label": "October"
+  },
+  {
+   "fieldname": "month_11",
+   "fieldtype": "Float",
+   "label": "November"
+  },
+  {
+   "fieldname": "month_12",
+   "fieldtype": "Float",
+   "label": "December"
+  },
+  {
+   "fieldname": "month_01",
+   "fieldtype": "Float",
+   "label": "January"
+  }
+ ],
+ "grid_page_length": 50,
+ "istable": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-11-26 11:46:55.916463",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Daily Monitoring Progress",
+ "owner": "Administrator",
+ "permissions": [],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

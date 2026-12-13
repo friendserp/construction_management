@@ -8,6 +8,7 @@
  "field_order": [
   "task_id",
   "id_mac",
+  "plate_no",
   "total_cost",
   "total_hourly_cost",
   "column_break_4",
@@ -40,6 +41,14 @@
    "in_list_view": 1,
    "label": "Eqt Id",
    "options": "Machinery"
+  },
+  {
+   "columns": 1,
+   "fieldname": "plate_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Plate No",
+   "options": "Equipment Master"
   },
   {
    "columns": 1,

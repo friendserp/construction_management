@@ -1,6 +1,7 @@
 // Copyright (c) 2026, Friends ERP and contributors
 // For license information, please see license.txt
 
+(function () {
 const NS = "construction_management.construction_management.doctype.master_plan.master_plan";
 
 const RP_MACHINE_KEYS = ["doz", "exc", "grader", "loader", "dt"];
@@ -73,6 +74,7 @@ function render_cached_distribution(frm) {
 	const scoped = scope_distribution(frm, data);
 	render_monthly_matrix(frm, scoped);
 	render_cost_matrix(frm, scoped);
+	render_s_curve(frm, scoped);
 	render_yearly_matrix(frm, data);
 	render_resource_plan(frm, data);
 }
@@ -111,6 +113,12 @@ frappe.ui.form.on("Master Plan", {
 	start_date(frm) { setup_planning_year(frm); },
 	end_date(frm) { setup_planning_year(frm); },
 	planning_year(frm) { render_cached_distribution(frm); },
+	on_tab_change(frm) {
+		const field = frm.get_field("s_curve_html");
+		if (field && field.$wrapper && field.$wrapper.is(":visible") && frm.__mp_distribution_data) {
+			render_s_curve(frm, scope_distribution(frm, frm.__mp_distribution_data));
+		}
+	},
 	validate(frm) {
 		validate_distribution_totals(frm, { throw: true });
 	},
@@ -127,6 +135,7 @@ frappe.ui.form.on("Master Plan", {
 			render_working_days_html(frm, html_placeholder(__("Select a Project to build the calendar.")));
 			render_matrix_html(frm, html_placeholder(__("Select a Project to build the distribution.")));
 			render_cost_matrix(frm, {});
+			render_s_curve(frm, {});
 			rp_clear_tabs(frm, __("Select a Project to build resource plans."));
 			return;
 		}
@@ -134,6 +143,7 @@ frappe.ui.form.on("Master Plan", {
 			frm.dashboard.set_headline(__("Set the project dates to build the holiday calendar."));
 			render_working_days_html(frm, html_placeholder(__("Project dates are required.")));
 			render_cost_matrix(frm, {});
+			render_s_curve(frm, {});
 			rp_clear_tabs(frm, __("Project dates are required."));
 			return;
 		}
@@ -152,6 +162,7 @@ frappe.ui.form.on("Master Plan", {
 				)
 			);
 			render_cost_matrix(frm, {});
+			render_s_curve(frm, {});
 			rp_clear_tabs(frm, __("Build the working calendar first."));
 			return;
 		}
@@ -163,21 +174,21 @@ frappe.ui.form.on("Master Plan", {
 });
 
 frappe.ui.form.on("Holidayss", {
-	day_type(frm) { schedule_recompute(frm); },
-	from_date(frm, cdt, cdn) { set_row_total(frm, cdt, cdn); schedule_recompute(frm); },
-	to_date(frm, cdt, cdn) { set_row_total(frm, cdt, cdn); schedule_recompute(frm); },
-	holiday_name(frm) { schedule_recompute(frm); },
-	holiday_add(frm) { schedule_recompute(frm); },
-	holiday_remove(frm) { schedule_recompute(frm); },
+	day_type(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	from_date(frm, cdt, cdn) { if (frm.doctype !== "Master Plan") return; set_row_total(frm, cdt, cdn); schedule_recompute(frm); },
+	to_date(frm, cdt, cdn) { if (frm.doctype !== "Master Plan") return; set_row_total(frm, cdt, cdn); schedule_recompute(frm); },
+	holiday_name(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	holiday_add(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	holiday_remove(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
 });
 
 frappe.ui.form.on("Activity Sequencing", {
-	activity(frm) { schedule_recompute(frm); },
-	predecessor_activity(frm) { schedule_recompute(frm); },
-	relationship_type(frm) { schedule_recompute(frm); },
-	lag_days(frm) { schedule_recompute(frm); },
-	lead_days(frm) { schedule_recompute(frm); },
-	activity_sequencing_remove(frm) { schedule_recompute(frm); },
+	activity(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	predecessor_activity(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	relationship_type(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	lag_days(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	lead_days(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
+	activity_sequencing_remove(frm) { if (frm.doctype !== "Master Plan") return; schedule_recompute(frm); },
 });
 
 frappe.ui.form.on("WBS", {
@@ -359,7 +370,6 @@ function load_tasks(frm) {
 			rp_reset_state(frm);
 			frappe.show_alert({ message: __("{0} task(s) loaded", [seen.size]), indicator: "green" });
 			build_monthly_distribution(frm, { silent: true });
-			maybe_auto_schedule(frm);
 		});
 }
 
@@ -524,6 +534,233 @@ function render_cost_matrix(frm, data) {
 	);
 }
 
+const SC_STYLE = `
+.mp-sc { color: var(--text-color, #1f2937); font-size: var(--text-sm, 13px); }
+.mp-sc-card {
+	border: 1px solid var(--border-color, #e2e8f0);
+	border-radius: 12px;
+	background: var(--card-bg, #fff);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+	margin: 4px 0 16px;
+	overflow: hidden;
+}
+.mp-sc-hero {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px 18px;
+	background: linear-gradient(135deg, var(--subtle-fg, #f8fafc), var(--card-bg, #fff));
+	border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+.mp-sc-title { font-size: var(--text-lg, 17px); font-weight: 700; letter-spacing: -.01em; }
+.mp-sc-subtitle { color: var(--text-muted, #64748b); margin-top: 3px; }
+.mp-sc-kpis { display: grid; grid-template-columns: repeat(3, minmax(130px, 1fr)); gap: 10px; padding: 14px 18px 4px; }
+.mp-sc-kpi {
+	border: 1px solid var(--border-color, #e2e8f0);
+	border-radius: 10px;
+	padding: 10px 12px;
+	background: var(--subtle-fg, #f8fafc);
+}
+.mp-sc-kpi-label { color: var(--text-muted, #64748b); font-size: var(--text-xs, 11px); text-transform: uppercase; letter-spacing: .04em; }
+.mp-sc-kpi-value { font-size: var(--text-lg, 17px); font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.mp-sc-kpi-progress { color: var(--blue-600, #2563eb); }
+.mp-sc-table-shell { margin: 14px 18px 18px; overflow: auto; max-height: 52vh; border: 1px solid var(--border-color, #e2e8f0); border-radius: 10px; }
+.mp-sc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-sm, 12px); }
+.mp-sc-table th, .mp-sc-table td {
+	padding: 7px 9px;
+	border-bottom: 1px solid var(--border-color, #e2e8f0);
+	border-right: 1px solid var(--border-color, #e2e8f0);
+	white-space: nowrap;
+}
+.mp-sc-table th:last-child, .mp-sc-table td:last-child { border-right: 0; }
+.mp-sc-table thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--subtle-fg, #f8fafc);
+	color: var(--text-muted, #64748b);
+	font-weight: 700;
+}
+.mp-sc-table thead tr:nth-child(2) th { top: 34px; }
+.mp-sc-table tbody tr:hover td { background: var(--highlight-color, #f1f5f9); }
+.mp-sc-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mp-sc-center { text-align: center; }
+.mp-sc-rownum { color: var(--text-muted, #94a3b8); width: 38px; }
+.mp-sc-group { max-width: 320px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.mp-sc-total td, .mp-sc-cumulative td { background: var(--subtle-fg, #f8fafc); font-weight: 700; }
+.mp-sc-percent td { color: var(--blue-600, #2563eb); font-weight: 700; }
+.mp-sc-chart-card { margin: 0 18px 18px; border: 1px solid var(--border-color, #e2e8f0); border-radius: 10px; padding: 14px 16px 8px; }
+.mp-sc-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.mp-sc-chart-title { font-weight: 700; }
+.mp-sc-chart-note { color: var(--text-muted, #64748b); }
+.mp-sc-chart { min-height: 320px; width: 100%; }
+@media (max-width: 700px) { .mp-sc-kpis { grid-template-columns: 1fr; } }
+`;
+
+function ensure_s_curve_style() {
+	if (document.getElementById("mp-s-curve-style")) return;
+	const style = document.createElement("style");
+	style.id = "mp-s-curve-style";
+	style.textContent = SC_STYLE;
+	document.head.appendChild(style);
+}
+
+function s_curve_chart_color() {
+	const value = getComputedStyle(document.documentElement).getPropertyValue("--blue-600").trim();
+	return value || "#2563eb";
+}
+
+function s_curve_summary_rows(data) {
+	const cols = (data && data.columns) || [];
+	const buckets = new Map();
+	((data && data.rows) || []).forEach((row) => {
+		const key = row.summary_parent_id || row.task_id || row.task_name || __("Unparented");
+		if (!buckets.has(key)) {
+			buckets.set(key, {
+				id: key,
+				name: row.summary_parent_name || row.task_name || key,
+				order: flt(row.summary_parent_lft || row.task_lft || 0),
+				items: 0,
+				project_cost: 0,
+				distributed_total: 0,
+				cells: {},
+			});
+		}
+		const group = buckets.get(key);
+		group.items += 1;
+		group.project_cost += flt(row.total_planned_amount);
+		group.distributed_total += flt(row.distributed_qty) * flt(row.unit_rate);
+		cols.forEach((col) => {
+			const cell = row.cells ? row.cells[col.key] : null;
+			const qty = cell ? flt(cell.qty) : 0;
+			const rate = flt(row.unit_rate);
+			const amount = cell && cell.amount != null ? flt(cell.amount) : qty * rate;
+			group.cells[col.key] = flt(group.cells[col.key]) + amount;
+		});
+	});
+	return Array.from(buckets.values()).sort(
+		(a, b) => (a.order - b.order) || String(a.name).localeCompare(String(b.name))
+	);
+}
+
+function render_s_curve(frm, data) {
+	const field = frm.get_field("s_curve_html");
+	if (!field || !field.$wrapper) return;
+	if (frm.__mp_s_curve_chart) {
+		frm.__mp_s_curve_chart.destroy?.();
+		frm.__mp_s_curve_chart = null;
+	}
+	const cols = (data && data.columns) || [];
+	const rows = (data && data.rows) || [];
+	if (!cols.length || !rows.length) {
+		field.$wrapper.html(html_placeholder(__("Nothing to chart yet. Load tasks and build the distribution first.")));
+		return;
+	}
+	ensure_s_curve_style();
+
+	const esc = frappe.utils.escape_html;
+	const groups = s_curve_summary_rows(data);
+	const col_totals = cols.map((col) =>
+		groups.reduce((sum, group) => sum + flt(group.cells[col.key]), 0)
+	);
+	const distributed_total = col_totals.reduce((sum, value) => sum + value, 0);
+	const contract_total = groups.reduce((sum, group) => sum + flt(group.project_cost), 0);
+	let running = 0;
+	const cumulative = col_totals.map((value) => {
+		running += value;
+		return running;
+	});
+	const cumulative_pct = cumulative.map((value) =>
+		distributed_total ? (value * 100) / distributed_total : 0
+	);
+	const seasons = [];
+	cols.forEach((col) => {
+		const last = seasons[seasons.length - 1];
+		if (last && last.season === col.season) last.count++;
+		else seasons.push({ season: col.season, count: 1 });
+	});
+	const season_cells = seasons.map((s) =>
+		`<th class="mp-sc-center" colspan="${s.count}">${esc(String(s.season || ""))}</th>`
+	).join("");
+	const month_cells = cols.map((c) =>
+		`<th>${esc(String(c.label || ""))}</th>`
+	).join("");
+	const body = groups.map((group, i) => {
+		const cells = cols.map((c) => {
+			const amount = flt(group.cells[c.key]);
+			return `<td class="num" title="${esc(String(c.label || ""))}: ${fmt_num(amount, 2)}">${amount ? fmt_num(amount, 2) : ""}</td>`;
+		}).join("");
+		return "<tr>" +
+			`<td class="mp-sc-rownum">${i + 1}</td>` +
+			`<td class="mp-sc-group" title="${esc(String(group.name))}">${esc(String(group.name))}</td>` +
+			`<td class="num">${group.items}</td>` +
+			`<td class="num">${fmt_num(group.project_cost, 2)}</td>` +
+			cells +
+			`<td class="num"><b>${fmt_num(group.distributed_total, 2)}</b></td>` +
+			"</tr>";
+	}).join("");
+	const cell_row = (values, css, total) =>
+		`<tr class="${css}"><td colspan="4">${""}</td>` +
+		values.map((value) => `<td class="num">${fmt_num(value, 2)}</td>`).join("") +
+		`<td class="num">${fmt_num(total, 2)}</td></tr>`;
+	const percent_cells = cumulative_pct.map((value) =>
+		`<td class="num">${flt(value).toFixed(1)}%</td>`
+	).join("");
+	const completion = cumulative_pct.length ? cumulative_pct[cumulative_pct.length - 1] : 0;
+
+	field.$wrapper.html(
+		'<div class="mp-sc">' +
+		'<div class="mp-sc-card">' +
+		'<div class="mp-sc-hero"><div>' +
+		`<div class="mp-sc-title">${__("Accumulated Production Value")}</div>` +
+		`<div class="mp-sc-subtitle">${__("Cost summary by lowest parent task")} · ${groups.length} ${__("groups")} · ${cols.length} ${__("months")} · ${scope_note(frm)}</div>` +
+		"</div></div>" +
+		'<div class="mp-sc-kpis">' +
+		`<div class="mp-sc-kpi"><div class="mp-sc-kpi-label">${__("Contract Cost")}</div><div class="mp-sc-kpi-value">${fmt_num(contract_total, 2)} ETB</div></div>` +
+		`<div class="mp-sc-kpi"><div class="mp-sc-kpi-label">${__("Distributed Cost")}</div><div class="mp-sc-kpi-value">${fmt_num(distributed_total, 2)} ETB</div></div>` +
+		`<div class="mp-sc-kpi"><div class="mp-sc-kpi-label">${__("Curve Completion")}</div><div class="mp-sc-kpi-value mp-sc-kpi-progress">${flt(completion).toFixed(1)}%</div></div>` +
+		"</div>" +
+		'<div class="mp-sc-table-shell"><table class="mp-sc-table">' +
+		"<thead>" +
+		`<tr><th rowspan="2">#</th><th rowspan="2">${__("Lowest Parent Task")}</th><th rowspan="2">${__("Items")}</th><th rowspan="2">${__("Project Cost")}</th>${season_cells}<th rowspan="2">${__("TOTAL")}</th></tr>` +
+		`<tr>${month_cells}</tr>` +
+		"</thead><tbody>" + body + "</tbody>" +
+		"<tfoot>" +
+		cell_row(col_totals, "mp-sc-total", distributed_total) +
+		cell_row(cumulative, "mp-sc-cumulative", distributed_total) +
+		`<tr class="mp-sc-percent"><td colspan="4">${__("Cumulative %")}</td>${percent_cells}<td class="num">${flt(completion).toFixed(1)}%</td></tr>` +
+		"</tfoot></table></div>" +
+		'<div class="mp-sc-chart-card">' +
+		'<div class="mp-sc-chart-head">' +
+		`<div class="mp-sc-chart-title">${__("Cost S Curve")}</div>` +
+		`<div class="mp-sc-chart-note">${__("Cumulative distributed cost, % of total")}</div>` +
+		"</div>" +
+		'<div class="mp-sc-chart"></div>' +
+		"</div></div></div>"
+	);
+
+	const chart_el = field.$wrapper.find(".mp-sc-chart")[0];
+	if (!chart_el || !frappe.ui.chart) return;
+	const chart_values = cumulative_pct.map((value) => Math.round(flt(value) * 100) / 100);
+	frm.__mp_s_curve_chart = frappe.ui.chart(chart_el, {
+		type: "line",
+		height: 320,
+		colors: [s_curve_chart_color()],
+		data: {
+			labels: cols.map((col) => String(col.label || "")),
+			datasets: [{ name: __("Cumulative Cost"), values: chart_values }],
+		},
+		lineOptions: { regionFill: 1, showDots: 1, spline: 1, dotSize: 5, trailingDot: 1 },
+		axisOptions: { xIsSeries: 1, xAxisMode: "tick", shortenYAxisNumbers: 0, yAxisRange: [0, 100] },
+		tooltipOptions: {
+			formatTooltipX: (label, index) => `${label} · ${fmt_num(cumulative[index] || 0, 2)} ETB`,
+			formatTooltipY: (value) => `${flt(value).toFixed(1)}%`,
+		},
+		showLegend: 0,
+	});
+}
+
 // ---------------------------------------------------------------------------
 // Working calendar
 // ---------------------------------------------------------------------------
@@ -583,7 +820,6 @@ function build_working_calendar(frm, opts = {}) {
 			}
 			if (frm.doc.wbs && frm.doc.wbs.length) {
 				build_monthly_distribution(frm, { silent: true });
-				if (!opts.silent) maybe_auto_schedule(frm);
 			}
 		},
 	});
@@ -620,7 +856,6 @@ function recompute_working_days(frm, opts = {}) {
 			else apply_working_days(frm, data);
 			if (frm.doc.wbs && frm.doc.wbs.length) {
 				build_monthly_distribution(frm, { silent: true });
-				if (!opts.silent) maybe_auto_schedule(frm);
 			}
 			if (!opts.silent) {
 				frappe.show_alert({
@@ -1031,27 +1266,6 @@ function refresh_distribution_footer(frm) {
 // ---------------------------------------------------------------------------
 // Activity sequencing + CPM schedule + Gantt
 // ---------------------------------------------------------------------------
-function maybe_auto_schedule(frm) {
-	if (!frm.doc.project || !frm.doc.start_date || !frm.doc.end_date) return;
-	if (!frm.doc.wbs || !frm.doc.wbs.length) return;
-	run_schedule_engine(frm, { silent: true });
-}
-
-function ensure_sequencing(frm) {
-	const rows = (frm.doc.wbs || []).filter((r) => r.task_id);
-	if ((frm.doc.activity_sequencing || []).length || rows.length < 2) return;
-	frm.clear_table("activity_sequencing");
-	for (let i = 1; i < rows.length; i++) {
-		const c = frm.add_child("activity_sequencing");
-		c.activity = rows[i].task_id;
-		c.predecessor_activity = rows[i - 1].task_id;
-		c.relationship_type = "Finish to Start";
-		c.lag_days = 0;
-		c.lead_days = 0;
-	}
-	frm.refresh_field("activity_sequencing");
-}
-
 function run_schedule_engine(frm, opts = {}) {
 	if (!frm.doc.project || !frm.doc.wbs || !frm.doc.wbs.length) {
 		if (!opts.silent) frappe.msgprint(__("Load the project tasks first."));
@@ -1061,10 +1275,11 @@ function run_schedule_engine(frm, opts = {}) {
 		if (!opts.silent) frappe.msgprint(__("Please set the Project Start Date and Project End Date first."));
 		return;
 	}
-	ensure_sequencing(frm);
-
+	// Scheduling is explicit only (MP-1): never chain tasks on load and never write
+	// Task dates back unless the caller asks for it.
 	const tasks = (frm.doc.wbs || []).filter((r) => r.task_id).map((r) => ({
 		task_id: r.task_id, task_name: r.task_name, duration: flt(r.duration),
+		start_date: r.start_date,
 	}));
 	const sequencing = (frm.doc.activity_sequencing || []).map((r) => ({
 		activity: r.activity, predecessor_activity: r.predecessor_activity,
@@ -1086,7 +1301,7 @@ function run_schedule_engine(frm, opts = {}) {
 			sequencing,
 			weekly_off: frm.doc.weekly_off,
 			start_date_of_first_task: frm.doc.start_date_of_first_task,
-			write_back: 1,
+			write_back: opts.write_back ? 1 : 0,
 		},
 		freeze: !opts.silent,
 		freeze_message: __("Scheduling activities..."),
@@ -2039,3 +2254,4 @@ function rp_bind_resource_tabs(frm) {
 		});
 	});
 }
+})();

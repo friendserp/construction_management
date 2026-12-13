@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "bill",
+  "bill_description",
+  "contract_amount",
+  "previous_amount",
+  "previous_pct",
+  "this_amount",
+  "this_pct",
+  "to_date_amount",
+  "to_date_pct",
+  "remaining_amount",
+  "currency"
+ ],
+ "fields": [
+  {
+   "fieldname": "bill",
+   "fieldtype": "Link",
+   "label": "Bill",
+   "options": "Task",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bill_description",
+   "fieldtype": "Data",
+   "label": "Bill",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "contract_amount",
+   "fieldtype": "Currency",
+   "label": "Contract Amount",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_amount",
+   "fieldtype": "Currency",
+   "label": "Certified Previous",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_pct",
+   "fieldtype": "Percent",
+   "label": "Previous %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "this_amount",
+   "fieldtype": "Currency",
+   "label": "Certified This Period",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "this_pct",
+   "fieldtype": "Percent",
+   "label": "This Period %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_amount",
+   "fieldtype": "Currency",
+   "label": "Certified To Date",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_pct",
+   "fieldtype": "Percent",
+   "label": "To Date %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remaining_amount",
+   "fieldtype": "Currency",
+   "label": "Remaining",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "hidden": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Contract Administration",
+ "name": "IPC Bill Summary",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

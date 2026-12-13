@@ -5,7 +5,7 @@
    "label": "Bid Followup Trend"
   }
  ],
- "content": "[{\"id\": \"bid_management\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h3\\\"><b>Bid Management</b></span>\", \"col\": 12}}, {\"id\": \"bid_followup_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Bid Followup Trend\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"bid_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Bid Process Flow\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"purchased_bids\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Purchased Bids\", \"col\": 4}}, {\"id\": \"open_bid_followups\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Bid Followups\", \"col\": 4}}, {\"id\": \"submitted_cost_breakdowns\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Submitted Cost Breakdowns\", \"col\": 4}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Live Lists</b></span>\", \"col\": 12}}, {\"id\": \"purchased_bids\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Purchased Bids\", \"col\": 4}}, {\"id\": \"pending_bid_checklists\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Pending Bid Checklists\", \"col\": 4}}, {\"id\": \"submitted_cost_breakdowns\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Submitted Cost Breakdowns\", \"col\": 4}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Actions</b></span>\", \"col\": 12}}, {\"id\": \"bid_followup\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Followup\", \"col\": 3}}, {\"id\": \"cost_break_down\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cost Break Down\", \"col\": 3}}, {\"id\": \"bid_result\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Result\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"opportunity_&_followup\", \"type\": \"card\", \"data\": {\"card_name\": \"Opportunity & Followup\", \"col\": 4}}, {\"id\": \"pre_opening\", \"type\": \"card\", \"data\": {\"card_name\": \"Pre-Opening\", \"col\": 4}}, {\"id\": \"opening_&_results\", \"type\": \"card\", \"data\": {\"card_name\": \"Opening & Results\", \"col\": 4}}, {\"id\": \"estimating\", \"type\": \"card\", \"data\": {\"card_name\": \"Estimating\", \"col\": 4}}, {\"id\": \"masters_&_templates\", \"type\": \"card\", \"data\": {\"card_name\": \"Masters & Templates\", \"col\": 4}}]",
+ "content": "[{\"id\": \"bid_management\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h3\\\"\\u003e\\u003cb\\u003eBid Management\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"bid_followup_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Bid Followup Trend\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"bid_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Bid Process Flow\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"purchased_bids\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Purchased Bids\", \"col\": 4}}, {\"id\": \"open_bid_followups\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Bid Followups\", \"col\": 4}}, {\"id\": \"submitted_cost_breakdowns\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Submitted Cost Breakdowns\", \"col\": 4}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eLive Lists\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"purchased_bids\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Purchased Bids\", \"col\": 4}}, {\"id\": \"pending_bid_checklists\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Pending Bid Checklists\", \"col\": 4}}, {\"id\": \"submitted_cost_breakdowns\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Submitted Cost Breakdowns\", \"col\": 4}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eQuick Actions\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"bid_followup\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Followup\", \"col\": 3}}, {\"id\": \"cost_break_down\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cost Break Down\", \"col\": 3}}, {\"id\": \"bid_result\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Result\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"opportunity_&_followup\", \"type\": \"card\", \"data\": {\"card_name\": \"Opportunity & Followup\", \"col\": 4}}, {\"id\": \"pre_opening\", \"type\": \"card\", \"data\": {\"card_name\": \"Pre-Opening\", \"col\": 4}}, {\"id\": \"opening_&_results\", \"type\": \"card\", \"data\": {\"card_name\": \"Opening & Results\", \"col\": 4}}, {\"id\": \"estimating\", \"type\": \"card\", \"data\": {\"card_name\": \"Estimating\", \"col\": 4}}, {\"id\": \"masters_&_templates\", \"type\": \"card\", \"data\": {\"card_name\": \"Masters & Templates\", \"col\": 4}}]",
  "creation": "2026-05-24 22:31:21.811772",
  "custom_blocks": [
   {
@@ -199,7 +199,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-07-27 11:37:37.088968",
+ "modified": "2026-12-13 18:06:13.487696",
  "modified_by": "Administrator",
  "module": "Bid",
  "name": "Bid",
@@ -248,7 +248,7 @@
    "role": "System Manager"
   }
  ],
- "sequence_id": 18.0,
+ "sequence_id": 11.0,
  "shortcuts": [
   {
    "doc_view": "",
@@ -281,5 +281,7 @@
    "type": "Dashboard"
   }
  ],
- "title": "Bid"
+ "standard": 1,
+ "title": "Bid",
+ "type": "Workspace"
 }
