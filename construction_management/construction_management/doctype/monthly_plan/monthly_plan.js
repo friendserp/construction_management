@@ -1,6 +1,7 @@
 // Copyright (c) 2026, Friends ERP and contributors
 // For license information, please see license.txt
 
+(function () {
 const NS =
 	"construction_management.construction_management.doctype.monthly_plan.monthly_plan";
 
@@ -542,3 +543,4 @@ function fmt_num(value, dp) {
 	if (!n) return "";
 	return n.toLocaleString("en-US", { maximumFractionDigits: dp });
 }
+})();

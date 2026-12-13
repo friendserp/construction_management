@@ -1,0 +1,203 @@
+{#- One-page bilingual (Amharic / English) payment certificate, laid out like the "Certificate"
+    sheet of the Engineer's IPC workbook. Figures are cumulative (to date) as on that sheet:
+    net due = work to date after price adjustment + additions − deductions (previous payments
+    included), which equals this certificate's net payment (N) of the Payment Summary. -#}
+{%- macro m(value) -%}{{ "{:,.2f}".format(value or 0) }}{%- endmacro -%}
+{%- macro d(value) -%}{{ frappe.utils.formatdate(value) if value else "" }}{%- endmacro -%}
+{%- set L = {} -%}
+{%- for row in doc.summary_lines -%}{%- if L.update({row.code: row}) -%}{%- endif -%}{%- endfor -%}
+{%- macro td(code) -%}{{ (L[code].to_date_amount or 0) if code in L else 0 }}{%- endmacro -%}
+{%- macro prev(code) -%}{{ (L[code].previous_amount or 0) if code in L else 0 }}{%- endmacro -%}
+{%- macro this(code) -%}{{ (L[code].this_amount or 0) if code in L else 0 }}{%- endmacro -%}
+{%- set no = "%02d"|format(doc.ipc_no or 0) -%}
+{%- set work_to_date = td("G")|float -%}
+{%- set vat_to_date = td("J")|float -%}
+{%- set variations = td("F")|float -%}
+{%- set additions = [
+	("የቅድመ ክፍያ", "Advance payment", td("L")|float),
+	("የመያዣ ተመላሽ", "Release of retention", td("P")|float),
+	("የተለቀቀ ገንዘብ", "Amount released (Clause 41.4)", td("X")|float),
+	("ለማቴርያል ቅድመ ክፍያ", "Material on site", td("Y")|float),
+	("ሌላ", "Other addition / (deduction)", td("Q")|float),
+] -%}
+{%- set deductions = [
+	("አስቀድሞ የተከፈለ", "Previous payment", prev("N")|float),
+	("የቅድመ ክፍያ ተመላሽ", "Advance repayment", td("M")|float),
+	("መያዣ", "Retention " ~ ("%g"|format(doc.retention_pct or 0)) ~ "%", td("O")|float),
+	("የስራ ዕቅድ ባለማስገባት የሚያዝ ገንዘብ መጠን", "Amount withheld (Clause 41.4)", td("W")|float),
+	("የኮንሰልታንት ትርፍ ሰዓት ክፍያ", "Overtime payment for Engineer staff", td("U")|float),
+	("የማቴርያል ቅድመ ክፍያ ተቀናሽ", "Recovery of material on site advance", td("Z")|float),
+] -%}
+{%- set ns = namespace(add=0, ded=0) -%}
+{%- for a in additions -%}{%- set ns.add = ns.add + a[2] -%}{%- endfor -%}
+{%- for x in deductions -%}{%- set ns.ded = ns.ded + x[2] -%}{%- endfor -%}
+{%- set net = work_to_date + ns.add - ns.ded -%}
+{%- set vat = this("J")|float -%}
+{%- set register = frappe.get_all("Interim Payment Certificate",
+	filters={"project": doc.project, "docstatus": 1, "ipc_no": ["<", doc.ipc_no or 0]},
+	fields=["ipc_no", "vat_amount", "net_due_excl_vat"], order_by="ipc_no asc") -%}
+
+{% if letter_head and not no_letterhead -%}
+{% if print_settings.repeat_header_footer %}
+   <br>  <div class="letter-head">{{ letter_head }}</div>
+{%- endif %}{%- endif %}
+{%- macro signer(label, user) -%}
+{% set u = frappe.db.get_value("User", user, ["full_name", "attach_signature"], as_dict=True) if user else None %}
+<div class="s1">
+	<div style="display:flex; align-items:center;"><p>{{ label }}: </p><b>{{ u.full_name if u else "" }}</b></div>
+	<div style="display:flex;">
+		<p><b>{{ _("Signature") }}</b></p>
+		<div style="text-align:center;">
+			{% if u and u.attach_signature %}<img src="{{ u.attach_signature }}" style="height:50px;">
+			{% else %}<div style="border-bottom:1px solid #000; width:100px; height:30px;"></div>{% endif %}
+		</div>
+	</div>
+</div>
+{%- endmacro -%}
+
+<style>
+	.cs { margin: 0 auto; font-size: 11px; padding: 0 40px 40px 40px; font-family: 'Times New Roman', Times, serif; color: #000; }
+	.cs table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+	.cs th { border: 1px solid #000; padding: 3px; font-weight: bold; color: #000; text-align: center; background-color: #f0f0f0; }
+	.cs td { border: 1px solid #000; padding: 2px 4px; word-wrap: break-word; vertical-align: middle; }
+	.cs .r { text-align: right; white-space: nowrap; }
+	.cs .c { text-align: center; }
+	.cs .b { font-weight: bold; }
+	.cs .tot td { font-weight: bold; background-color: #f0f0f0; }
+	.cs .am { display: block; }
+	.cs .heading { text-align: center; font-weight: bold; font-size: 13px; text-decoration: underline; margin: 10px 0 6px; }
+	.cs .sign { display: flex; justify-content: space-between; text-align: center; padding-top: 30px; }
+	.cs .sign p { margin: 0 4px 0 0; }
+	.cs .chain td { border: none; padding: 7px 2px 0; }
+	.cs .line { display: inline-block; border-bottom: 1px solid #000; width: 95%; height: 14px; }
+	.cs .draft { text-align: center; font-weight: bold; color: #b00; }
+</style>
+
+<div class="cs">
+	<div style="display:flex; justify-content:space-between; padding-top:8px;">
+		<div>
+			<div>ፕሮጀክት / {{ _("Project") }}: <u><b>{{ doc.project }}</b></u></div>
+			<div>አሰሪው መ/ቤት / {{ _("Client") }}: <u><b>{{ doc.employer or "" }}</b></u></div>
+			<div>አማካሪ / {{ _("Engineer") }}: <u><b>{{ doc.consultant or "" }}</b></u></div>
+			<div>የሥራ ተቋራጭ / {{ _("Contractor") }}: <u><b>{{ doc.contractor or "" }}</b></u></div>
+			<div>ቦታው / {{ _("Location") }}: <u><b>&nbsp;</b></u></div>
+		</div>
+		<div>
+			<div>{{ _("Contract No") }}: <u><b>{{ doc.contract_no or "" }}</b></u></div>
+			<div>{{ _("Period") }}: <u><b>{{ d(doc.from_date) }} – {{ d(doc.to_date) }}</b></u></div>
+		</div>
+		<div>
+			<div>{{ _("No") }}: <u><b>{{ doc.name }}</b></u></div>
+			<div>{{ _("Date") }}: <u><b>{{ d(doc.certificate_date) }}</b></u></div>
+		</div>
+	</div>
+	<div class="heading">የክፍያ ምስክር ወረቀት ቁጥር - {{ no }} / {{ _("MONTHLY PAYMENT CERTIFICATE No.") }} {{ no }}</div>
+	{% if doc.docstatus == 0 %}<div class="draft">{{ _("DRAFT – not certified") }}</div>{% endif %}
+
+	{#- Contract amounts and work to date -#}
+	<table>
+		<thead>
+			<tr>
+				<th style="width:55%"><div>ዝርዝር</div><div>Description</div></th>
+				<th><div>የገንዘቡ ልክ /ብር/</div><div>Amount ({{ doc.currency }})</div></th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td><span class="am">ዋናው ውል</span>{{ _("Main Contract") }}</td><td class="r">{{ m(doc.contract_amount) }}</td></tr>
+			<tr><td><span class="am">ተቀፅላ ውል</span>{{ _("Supplementary Contract") }}</td><td class="r"></td></tr>
+			<tr><td><span class="am">የለውጥ ስራ ትእዛዞች</span>{{ _("Variation Orders") }}</td><td class="r">{% if variations %}{{ m(variations) }}{% endif %}</td></tr>
+			<tr class="tot"><td><span class="am">ጠቅላላ ድምር</span>{{ _("Total Sum") }}</td><td class="r">{{ m((doc.contract_amount or 0) + variations) }}</td></tr>
+			<tr><td><span class="am">አባሪ ሆነው የተሰሩ ሥራዎች መለኪያ ሠነድ መሰረት እስከዛሬ ድረስ ስራ ተቋራጩ የሠራው ከዋጋ ማስተካከያ በኋላ</span>{{ _("Value of work executed to date after price adjustment, as per the attached measurement") }}</td><td class="r b">{{ m(work_to_date) }}</td></tr>
+			<tr><td><span class="am">እስከዛሬ ተጨማሪ እሴት ታክስ</span>{{ _("To-date VAT") }} ({{ "%g"|format(doc.vat_pct or 0) }}%)</td><td class="r">{{ m(vat_to_date) }}</td></tr>
+			<tr class="tot"><td><span class="am">እስከዛሬ ጠቅላላ</span>{{ _("Total to date") }}</td><td class="r">{{ m(work_to_date + vat_to_date) }}</td></tr>
+		</tbody>
+	</table>
+
+	{#- Left: certificates register.  Right: additions, deductions and amount due. -#}
+	<div style="display:flex; justify-content:space-between; gap:12px; margin-top:8px;">
+		<div style="width:38%;">
+			<table>
+				<thead>
+					<tr>
+						<th><div>የክፍያ ም/ሠ/ ቁጥር</div><div>Certificate No.</div></th>
+						<th><div>ቫት</div><div>VAT ({{ "%g"|format(doc.vat_pct or 0) }}%)</div></th>
+						<th><div>የገንዘቡ ልክ</div><div>Net Amount</div></th>
+					</tr>
+				</thead>
+				<tbody>
+					{% set reg = namespace(vat=0, net=0) %}
+					{% for r in register %}
+					{% set reg.vat = reg.vat + (r.vat_amount or 0) %}{% set reg.net = reg.net + (r.net_due_excl_vat or 0) %}
+					<tr><td class="c">{{ "%02d"|format(r.ipc_no or 0) }}</td><td class="r">{{ m(r.vat_amount) }}</td><td class="r">{{ m(r.net_due_excl_vat) }}</td></tr>
+					{% endfor %}
+					{% set reg.vat = reg.vat + vat %}{% set reg.net = reg.net + net %}
+					<tr class="b"><td class="c b">{{ no }}</td><td class="r b">{{ m(vat) }}</td><td class="r b">{{ m(net) }}</td></tr>
+					<tr class="tot"><td class="c">ድምር / {{ _("Total") }}</td><td class="r">{{ m(reg.vat) }}</td><td class="r">{{ m(reg.net) }}</td></tr>
+				</tbody>
+			</table>
+			<table style="margin-top:8px;">
+				<tr>
+					<td style="width:62%"><span class="am">እስከ አሁን የተወሰደ ጊዜያዊ ክፍያ</span>{{ _("Interim payments taken to date without VAT") }}</td>
+					<td class="r b">{{ m(reg.net) }}</td>
+				</tr>
+				<tr>
+					<td><span class="am">እስከ አሁን የተመለሰ ቅድሚያ ክፍያ</span>{{ _("Advance repaid to date without VAT") }} ({{ "%g"|format(doc.advance_repayment_pct or 0) }}%)</td>
+					<td class="r b">{{ m(td("M")|float) }}</td>
+				</tr>
+			</table>
+		</div>
+		<div style="width:62%;">
+			<table>
+				<thead>
+					<tr>
+						<th style="width:8%"><div>ተ.ቁ</div><div>S.N</div></th>
+						<th><div>ዝርዝር</div><div>Description</div></th>
+						<th style="width:32%"><div>የገንዘቡ ልክ /ብር/</div><div>Amount</div></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr><td colspan="3" class="b">ተጨማሪ / {{ _("Additions") }}</td></tr>
+					{% for a in additions if a[2] %}
+					<tr><td class="c">+</td><td><span class="am">{{ a[0] }}</span>{{ _(a[1]) }}</td><td class="r">{{ m(a[2]) }}</td></tr>
+					{% else %}
+					<tr><td></td><td>{{ _("None") }}</td><td></td></tr>
+					{% endfor %}
+					<tr><td colspan="3" class="b">ተቀናሽ / {{ _("Deductions") }}</td></tr>
+					{% for x in deductions %}
+					<tr><td class="c">{{ loop.index }}</td><td><span class="am">{{ x[0] }}</span>{{ _(x[1]) }}</td><td class="r">{{ m(x[2]) }}</td></tr>
+					{% endfor %}
+					<tr class="tot"><td class="c">{{ deductions|length + 1 }}</td><td><span class="am">ጠቅላላ ተቀናሽ</span>{{ _("Total Deduction") }}</td><td class="r">{{ m(ns.ded) }}</td></tr>
+				</tbody>
+			</table>
+			<div id="totals" style="text-align:end; padding-top:6px;">
+				<p style="margin:2px 0"><b>የተጣራ ለተቋራጩ የሚከፈል / Net Sum due the Contractor:</b> <u>{{ m(net) }}</u></p>
+				<p style="margin:2px 0"><b>ተጨማሪ እሴት ታክስ / VAT {{ "%g"|format(doc.vat_pct or 0) }}%:</b> <u>{{ m(vat) }}</u></p>
+				<p style="margin:2px 0"><b>ጠቅላላ ለተቋራጩ የሚከፈል / Total Sum due the Contractor:</b> <u>{{ m(net + vat) }}</u></p>
+			</div>
+		</div>
+	</div>
+
+	<p style="margin-top:10px;"><b>ለስራ ተቋራጩ የተጣራ የሚከፈል ገንዘብ {{ doc.currency }} {{ m(net + vat) }} ከ ቫት ጋር እንዲከፈል እናረጋግጣለን፡፡</b><br>
+	<b>{{ _("We certify that the Contractor is now entitled to the net sum of") }} {{ doc.currency }} {{ m(net + vat) }} ({{ doc.amount_in_words or "" }}) {{ _("including VAT.") }}</b></p>
+	{% if doc.remarks %}<p><b>{{ _("Remarks") }}:</b> {{ doc.remarks }}</p>{% endif %}
+
+	<div class="sign">
+		{{ signer(_("Prepared By"), doc.prepared_by) }}
+		{{ signer(_("Checked By"), doc.checked_by) }}
+		{{ signer(_("Approved By"), doc.approved_by) }}
+	</div>
+
+	<div style="margin-top:14px;"><b>{{ _("Certified by the Engineer") }}:</b> {{ doc.consultant or "" }}</div>
+	<table class="chain">
+		{% for role in [_("Resident Engineer"), _("Checked By (Quantity Engineer)"), _("Re-checked By (Supervision Team Leader)"),
+			_("Approval Recommended By") ~ " (" ~ (doc.employer or _("Client")) ~ ")", _("Approved By") ~ " (" ~ (doc.employer or _("Client")) ~ ")"] %}
+		<tr>
+			<td style="width:42%">{{ role }}:</td>
+			<td style="width:30%"><span class="line"></span></td>
+			<td>{{ _("Date") }}: <span class="line" style="width:70%"></span></td>
+		</tr>
+		{% endfor %}
+	</table>
+
+	<p style="margin: 5px 0; text-align: center; font-size: 9px; padding-top: 8px;">{{ _("Please Make Sure That This is The Correct Issue Before Use") }}</p>
+</div>

@@ -87,17 +87,20 @@ def _content(blocks):
 def _construction_management_workspace():
 	cards = [
 		"Construction Projects",
-		"Purchased Bids",
+		"Weekly Plans",
+		"Submitted Daily Reports",
+		"Executed Amount",
+		"Certified Work",
 		"Active Subcontract Agreements",
-		"Daily Report Profit",
 	]
 	erpnext_links = [
 		_card_break("ERPNext Links"),
 		_link("Timesheet"),
 		_link("Stock Entry"),
 	]
-	if frappe.db.exists("DocType", "Equipment Master"):
-		erpnext_links.append(_link("Equipment Master"))
+	for optional in ("Equipment Master", "Daily Cost Report"):
+		if frappe.db.exists("DocType", optional):
+			erpnext_links.append(_link(optional))
 
 	return {
 		"app": "construction_management",
@@ -108,100 +111,132 @@ def _construction_management_workspace():
 		"sequence_id": 10,
 		"public": 1,
 		"hide_custom": 0,
-		"charts": [{"chart_name": "Construction Project Trend", "label": "Construction Project Trend"}],
-		"number_cards": [
-			{"number_card_name": n, "label": n} for n in cards
+		"charts": [
+			{"chart_name": "Executed Amount by Project", "label": "Executed Amount by Project"},
+			{"chart_name": "Certified Work by Project", "label": "Certified Work by Project"},
 		],
+		"number_cards": [{"number_card_name": n, "label": n} for n in cards],
 		"custom_blocks": [
 			{"custom_block_name": "Construction Home Guide", "label": "Construction Home Guide"},
-			{"custom_block_name": "Bid Process Flow", "label": "Bid Process Flow"},
-			{"custom_block_name": "Contract Process Flow", "label": "Contract Process Flow"},
-			{"custom_block_name": "Monitoring Process Flow", "label": "Monitoring Process Flow"},
+			{"custom_block_name": "Planning Process Flow", "label": "Planning Process Flow"},
 		],
 		"quick_lists": [
 			{
-				"document_type": "Project",
-				"label": "Active Projects",
-				"quick_list_filter": json.dumps({"status": ["=", "Open"]}),
+				"document_type": "Weekly Plan",
+				"label": "Weekly Plans",
+				"quick_list_filter": json.dumps({"docstatus": ["<", 2]}),
 			},
 			{
-				"document_type": "Bid Followup",
-				"label": "Recent Bid Followups",
-				"quick_list_filter": json.dumps(
-					{"modified": ["Timespan", "last month"], "docstatus": ["!=", 2]}
-				),
+				"document_type": "Daily Monitoring",
+				"label": "Recent Daily Reports",
+				"quick_list_filter": json.dumps({"docstatus": ["<", 2]}),
 			},
 			{
-				"document_type": "Weekly Action Plan",
-				"label": "This Week Action Plans",
-				"quick_list_filter": json.dumps(
-					{"from_date": ["Timespan", "this week"], "docstatus": ["<", 2]}
-				),
+				"document_type": "Interim Payment Certificate",
+				"label": "Payment Certificates",
+				"quick_list_filter": json.dumps({"docstatus": ["<", 2]}),
 			},
 		],
 		"content": _content(
 			[
 				_header("Construction Management"),
-				_chart("Construction Project Trend", 12),
-				_spacer("s0"),
 				_custom_block("Construction Home Guide", 12),
-				_spacer("s1"),
+				_spacer("s0"),
 				_header("Key Metrics", level=4),
-				_number_card("Construction Projects", 3),
-				_number_card("Purchased Bids", 3),
-				_number_card("Active Subcontract Agreements", 3),
-				_number_card("Daily Report Profit", 3),
+				_number_card("Construction Projects", 4),
+				_number_card("Weekly Plans", 4),
+				_number_card("Submitted Daily Reports", 4),
+				_number_card("Executed Amount", 4),
+				_number_card("Certified Work", 4),
+				_number_card("Active Subcontract Agreements", 4),
+				_spacer("s1"),
+				_custom_block("Planning Process Flow", 12),
 				_spacer("s2"),
-				_header("Live Lists", level=4),
-				_quick_list("Active Projects", 4),
-				_quick_list("Recent Bid Followups", 4),
-				_quick_list("This Week Action Plans", 4),
-				_spacer("s3"),
-				_header("Module Workflows", level=4),
-				_custom_block("Bid Process Flow", 6),
-				_custom_block("Contract Process Flow", 6),
-				_spacer("s4"),
-				_custom_block("Monitoring Process Flow", 12),
-				_spacer("s5"),
 				_header("Quick Access", level=4),
+				_shortcut("BOQ (Task Tree)", 3),
+				_shortcut("Master Plan", 3),
+				_shortcut("Weekly Plan", 3),
+				_shortcut("Daily Monitoring", 3),
+				_shortcut("Interim Payment Certificate", 3),
+				_shortcut("Weekly Plan vs Actual", 3),
+				_shortcut("Work Operation", 3),
+				_shortcut("Cost Break Down", 3),
+				_spacer("s3"),
+				_header("Live Lists", level=4),
+				_quick_list("Weekly Plans", 4),
+				_quick_list("Recent Daily Reports", 4),
+				_quick_list("Payment Certificates", 4),
+				_spacer("s4"),
+				_chart("Executed Amount by Project", 6),
+				_chart("Certified Work by Project", 6),
+				_spacer("s5"),
+				_card("BOQ & Estimating", 4),
+				_card("Planning", 4),
+				_card("Site Monitoring", 4),
+				_card("Payment", 4),
+				_card("Resource Masters", 4),
+				_card("Parties", 4),
+				_card("ERPNext Links", 4),
+				_spacer("s6"),
+				_header("Other Modules", level=4),
 				_shortcut("Bid Module", 3),
 				_shortcut("Contract Module", 3),
 				_shortcut("Monitoring Module", 3),
-				_shortcut("Project", 3),
-				_spacer("s6"),
-				_header("Dashboards", level=4),
 				_shortcut("Construction Management Dashboard", 3),
-				_shortcut("Bid Dashboard", 3),
-				_shortcut("Contract Administration Dashboard", 3),
-				_shortcut("Monitoring and Evaluation Dashboard", 3),
-				_spacer("s7"),
-				_card("Masters", 4),
-				_card("Projects & Tasks", 4),
-				_card("ERPNext Links", 4),
 			]
 		),
 		"links": [
-			_card_break("Masters"),
-			_link("Consultant"),
-			_link("Contractor Category"),
-			_link("Subcontractor"),
-			_card_break("Projects & Tasks"),
+			_card_break("BOQ & Estimating"),
 			_link("Project"),
 			_link("Task"),
+			_link("Cost Break Down"),
+			_link("Work Operation"),
+			_link("Task Master"),
+			_card_break("Planning"),
+			_link("Master Plan"),
+			_link("Operational Plan"),
+			_link("Monthly Plan"),
+			_link("Weekly Plan"),
+			_link("Budget Year"),
+			_link("Project Calendar"),
+			_card_break("Site Monitoring"),
+			_link("Daily Monitoring"),
+			_report("Weekly Plan vs Actual"),
+			_card_break("Payment"),
+			_link("Interim Payment Certificate"),
+			_link("Price Escalation Claim"),
+			_link("Project Variation"),
+			_card_break("Resource Masters"),
+			_link("Machinery"),
+			_link("Machine Type"),
+			_link("Machinery Id"),
+			_link("Type of model"),
+			_link("Manpower"),
+			_link("Labour Index"),
+			_link("Material"),
+			_link("Standard Output"),
+			_link("Effective Productivity"),
+			_link("Production Cost"),
+			_card_break("Parties"),
 			_link("Customer"),
+			_link("Consultant"),
+			_link("Subcontractor"),
+			_link("Contractor Category"),
 		]
 		+ erpnext_links,
 		"shortcuts": [
-			_doctype_shortcut("Project"),
+			{"label": "BOQ (Task Tree)", "link_to": "Task", "type": "DocType", "doc_view": "Tree"},
+			_doctype_shortcut("Master Plan"),
+			_doctype_shortcut("Weekly Plan"),
+			_doctype_shortcut("Daily Monitoring"),
+			_doctype_shortcut("Interim Payment Certificate"),
+			_report_shortcut("Weekly Plan vs Actual", "Weekly Plan"),
+			_doctype_shortcut("Work Operation"),
+			_doctype_shortcut("Cost Break Down"),
 			_url_shortcut("Bid Module", "/app/bid"),
 			_url_shortcut("Contract Module", "/app/contract-administration"),
 			_url_shortcut("Monitoring Module", "/app/monitoring-and-evaluation"),
 			_dashboard_shortcut("Construction Management Dashboard", "Construction Management"),
-			_dashboard_shortcut("Bid Dashboard", "Bid"),
-			_dashboard_shortcut("Contract Administration Dashboard", "Contract Administration"),
-			_dashboard_shortcut(
-				"Monitoring and Evaluation Dashboard", "Monitoring and Evaluation"
-			),
 		],
 	}
 
@@ -300,8 +335,8 @@ def _bid_workspace():
 
 def _contract_administration_workspace():
 	cards = [
+		"Certified Work",
 		"Active Subcontract Agreements",
-		"Submitted BOQs",
 		"Payment Certificates",
 		"Open Weekly Followups",
 	]
@@ -315,10 +350,8 @@ def _contract_administration_workspace():
 		"public": 1,
 		"hide_custom": 0,
 		"charts": [
-			{
-				"chart_name": "Agreement Value by Project",
-				"label": "Agreement Value by Project",
-			}
+			{"chart_name": "Certified Work by Project", "label": "Certified Work by Project"},
+			{"chart_name": "Agreement Value by Project", "label": "Agreement Value by Project"},
 		],
 		"number_cards": [{"number_card_name": n, "label": n} for n in cards],
 		"custom_blocks": [
@@ -326,9 +359,9 @@ def _contract_administration_workspace():
 		],
 		"quick_lists": [
 			{
-				"document_type": "BOQ",
-				"label": "Submitted BOQs",
-				"quick_list_filter": json.dumps({"docstatus": ["=", 1]}),
+				"document_type": "Interim Payment Certificate",
+				"label": "Client Payment Certificates",
+				"quick_list_filter": json.dumps({"docstatus": ["<", 2]}),
 			},
 			{
 				"document_type": "Subcontract Agreement",
@@ -351,40 +384,48 @@ def _contract_administration_workspace():
 		"content": _content(
 			[
 				_header("Contract Administration"),
-				_chart("Agreement Value by Project", 12),
-				_spacer("s0"),
-				_custom_block("Contract Process Flow", 12),
-				_spacer("s1"),
+				_number_card("Certified Work", 3),
 				_number_card("Active Subcontract Agreements", 3),
-				_number_card("Submitted BOQs", 3),
 				_number_card("Payment Certificates", 3),
 				_number_card("Open Weekly Followups", 3),
-				_spacer("s2"),
+				_spacer("s0"),
+				_header("Quick Actions", level=4),
+				_shortcut("Interim Payment Certificate", 3),
+				_shortcut("Subcontract Agreement", 3),
+				_shortcut("Subcontract Payment Certificate", 3),
+				_shortcut("Construction Hub", 3),
+				_spacer("s1"),
 				_header("Live Lists", level=4),
-				_quick_list("Submitted BOQs", 3),
+				_quick_list("Client Payment Certificates", 3),
 				_quick_list("Active Agreements", 3),
 				_quick_list("Recent Payment Certificates", 3),
 				_quick_list("Open Weekly Followups", 3),
+				_spacer("s2"),
+				_chart("Certified Work by Project", 6),
+				_chart("Agreement Value by Project", 6),
 				_spacer("s3"),
-				_header("Quick Actions", level=4),
-				_shortcut("BOQ", 3),
-				_shortcut("Subcontract Agreement", 3),
-				_shortcut("Takeoff", 3),
-				_shortcut("Construction Hub", 3),
-				_spacer("s4"),
-				_card("Agreements & BOQ", 4),
-				_card("Measurements & Payments", 4),
+				_card("Client Payments", 4),
+				_card("Subcontracts", 4),
+				_card("Subcontract Payments", 4),
 				_card("Followups & Bonds", 4),
 				_card("Claims & Extensions", 4),
-				_card("Variations & Escalation", 4),
+				_spacer("s4"),
+				_custom_block("Contract Process Flow", 12),
 			]
 		),
 		"links": [
-			_card_break("Agreements & BOQ"),
-			_link("BOQ"),
+			_card_break("Client Payments"),
+			_link("Interim Payment Certificate"),
+			_link("Price Escalation Claim"),
+			_link("Project Variation"),
+			_card_break("Subcontracts"),
 			_link("Subcontract Agreement"),
+			_link("BOQ"),
+			_link("Subcontractor Selection Criteria"),
+			_link("Subcontractor Criteria"),
+			_report("Subcontractor Tracking Report"),
+			_card_break("Subcontract Payments"),
 			_link("Takeoff"),
-			_card_break("Measurements & Payments"),
 			_link("Subcontract Payment Certificate"),
 			_link("List of Work"),
 			_card_break("Followups & Bonds"),
@@ -396,16 +437,11 @@ def _contract_administration_workspace():
 			_link("Claim Event Detail"),
 			_link("Time Extension Claim"),
 			_link("Delay Justification"),
-			_link("Price Escalation Claim"),
-			_card_break("Variations & Escalation"),
-			_link("Project Variation"),
-			_link("Subcontractor Selection Criteria"),
-			_link("Subcontractor Criteria"),
 		],
 		"shortcuts": [
-			_doctype_shortcut("BOQ"),
+			_doctype_shortcut("Interim Payment Certificate"),
 			_doctype_shortcut("Subcontract Agreement"),
-			_doctype_shortcut("Takeoff"),
+			_doctype_shortcut("Subcontract Payment Certificate"),
 			_url_shortcut("Construction Hub", "/app/construction-management"),
 			_dashboard_shortcut("Contract Administration Dashboard", "Contract Administration"),
 		],
@@ -486,6 +522,7 @@ def _monitoring_workspace():
 				_card("Weekly Planning", 4),
 				_card("Daily Monitoring", 4),
 				_card("Cost & Equipment", 4),
+				_card("Site Reports (Planning Chain)", 4),
 				_card("ERPNext Sources", 4),
 			]
 		),
@@ -496,6 +533,10 @@ def _monitoring_workspace():
 			_link("Daily Resource Report"),
 			_card_break("Cost & Equipment"),
 			_link("Equipment Expense Report"),
+			_card_break("Site Reports (Planning Chain)"),
+			_link("Weekly Plan"),
+			_link("Daily Monitoring"),
+			_report("Weekly Plan vs Actual"),
 			_card_break("ERPNext Sources"),
 			_link("Project"),
 			_link("Task"),
@@ -601,6 +642,16 @@ def _link(link_to, link_type="DocType"):
 		"onboard": 0,
 		"type": "Link",
 	}
+
+
+def _report(name):
+	link = _link(name, "Report")
+	link["is_query_report"] = 1
+	return link
+
+
+def _report_shortcut(label, ref_doctype):
+	return {"label": label, "link_to": label, "type": "Report", "report_ref_doctype": ref_doctype}
 
 
 def _doctype_shortcut(label):

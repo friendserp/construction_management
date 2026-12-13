@@ -46,6 +46,9 @@
   "cost_distribution_tab",
   "cost_distribution_section",
   "cost_distribution_html",
+  "s_curve_tab",
+  "s_curve_section",
+  "s_curve_html",
   "resource_plan_data",
   "resource_doz_tab",
   "resource_doz_html",
@@ -72,7 +75,6 @@
   "resource_manpower_html",
   "resource_material_tab",
   "resource_material_html",
-  "amended_from",
   "amended_from"
  ],
  "fields": [
@@ -316,6 +318,22 @@
    "label": "Cost Distribution"
   },
   {
+   "fieldname": "s_curve_tab",
+   "fieldtype": "Tab Break",
+   "label": "S Curve"
+  },
+  {
+   "fieldname": "s_curve_section",
+   "fieldtype": "Section Break",
+   "label": "Accumulated Production Value"
+  },
+  {
+   "description": "Cost summary by lowest parent task with an accumulated production value curve.",
+   "fieldname": "s_curve_html",
+   "fieldtype": "HTML",
+   "label": "S Curve"
+  },
+  {
    "fieldname": "resource_plan_data",
    "fieldtype": "Long Text",
    "hidden": 1,
@@ -461,23 +479,13 @@
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
-  },
-  {
-   "fieldname": "amended_from",
-   "fieldtype": "Link",
-   "label": "Amended From",
-   "no_copy": 1,
-   "options": "Master Plan",
-   "print_hide": 1,
-   "read_only": 1,
-   "search_index": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-22 13:36:09.567492",
+ "modified": "2026-12-13 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Master Plan",

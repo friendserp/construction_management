@@ -7,51 +7,55 @@
  "engine": "InnoDB",
  "field_order": [
   "naming_series",
+  "tab_overview",
   "project",
   "consultant",
   "client",
   "column_break_4",
   "week",
-  "monthly_plan",
   "op_name",
   "start_date",
   "end_date",
+  "working_hour_per_day",
+  "available_hours",
+  "tab_holidays",
   "list_of_holidaysnon_working_days_section",
   "holiday",
   "wp_calendar_html",
-  "section_break_14",
-  "get_daily_distribution",
+  "tab_tasks",
   "list_of_tasks_section",
   "weekly_plan_detail",
+  "tab_distribution",
   "task_weekly_workload_distribution",
   "daily_task_workload",
   "task_cashflow_distribution",
   "daily_task_cashflow",
   "wp_distribution_html",
+  "tab_equipment",
   "equipment_section",
   "daily_task_machinery_scheduling",
   "machinery_workload_distribution",
   "daily_machinery_workload",
-  "machinery_cashflow_distribution",
-  "daily_machinery_cashflow",
+  "wp_equipment_html",
+  "tab_manpower",
   "manpower_section",
   "daily_task_manpower_scheduling",
   "manpower_workload_distribution",
   "daily_manpower_workload",
   "manpower_cashflow_distribution",
   "daily_manpower_cashflow",
+  "wp_manpower_html",
+  "tab_material",
   "material_section",
   "daily_task_material_scheduling",
   "material_workload_distribution",
   "daily_material_workload",
   "material_cashflow_distribution",
   "daily_material_cashflow",
-  "amended_from",
-  "calendar_tab",
-  "distribution_tab",
-  "equipment_tab",
-  "manpower_tab",
-  "material_tab",
+  "wp_material_html",
+  "tab_progress",
+  "wp_progress_html",
+  "section_break_14",
   "amended_from"
  ],
  "fields": [
@@ -66,20 +70,19 @@
    "fieldname": "project",
    "fieldtype": "Link",
    "label": "Project",
-   "options": "Project",
-   "read_only": 1
+   "options": "Project"
   },
   {
+   "fetch_from": "project.custom_consultant",
    "fieldname": "consultant",
    "fieldtype": "Data",
-   "label": "Consultant",
-   "read_only": 1
+   "label": "Consultant"
   },
   {
+   "fetch_from": "project.customer",
    "fieldname": "client",
    "fieldtype": "Data",
-   "label": "Client",
-   "read_only": 1
+   "label": "Client"
   },
   {
    "fieldname": "column_break_4",
@@ -87,23 +90,14 @@
   },
   {
    "fieldname": "week",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Week",
    "options": "\nWeek 1\nWeek 2\nWeek 3\nWeek 4\nWeek 5\nWeek 6",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
-   "fieldname": "monthly_plan",
-   "fieldtype": "Link",
-   "in_list_view": 1,
-   "label": "Monthly Plan",
-   "options": "Monthly Plan",
-   "reqd": 1
-  },
-  {
-   "fetch_from": "monthly_plan.operational_plan",
-   "fetch_if_empty": 1,
    "fieldname": "op_name",
    "fieldtype": "Data",
    "label": "Op Name",
@@ -140,12 +134,6 @@
    "fieldtype": "Section Break"
   },
   {
-   "fieldname": "get_daily_distribution",
-   "fieldtype": "Button",
-   "label": "Get Daily Distribution"
-  },
-  {
-   "collapsible": 1,
    "fieldname": "list_of_tasks_section",
    "fieldtype": "Section Break",
    "label": "List of Tasks"
@@ -184,7 +172,6 @@
    "label": "Daily Workload Distribution"
   },
   {
-   "collapsible": 1,
    "fieldname": "equipment_section",
    "fieldtype": "Section Break",
    "label": "Equipment"
@@ -207,18 +194,6 @@
    "options": "Daily Machinery Workload"
   },
   {
-   "fieldname": "machinery_cashflow_distribution",
-   "fieldtype": "Heading",
-   "label": "Machinery Cashflow Distribution"
-  },
-  {
-   "fieldname": "daily_machinery_cashflow",
-   "fieldtype": "Table",
-   "label": "Daily Machinery Cashflow",
-   "options": "Daily Machinery Cashflow"
-  },
-  {
-   "collapsible": 1,
    "fieldname": "manpower_section",
    "fieldtype": "Section Break",
    "label": "Manpower Detail"
@@ -243,16 +218,22 @@
   {
    "fieldname": "manpower_cashflow_distribution",
    "fieldtype": "Heading",
+   "hidden": 1,
    "label": "Manpower Cashflow Distribution"
   },
   {
    "fieldname": "daily_manpower_cashflow",
    "fieldtype": "Table",
+   "hidden": 1,
    "label": "Daily Manpower Cashflow",
    "options": "Daily Manpower Cashflow"
   },
   {
-   "collapsible": 1,
+   "fieldname": "wp_manpower_html",
+   "fieldtype": "HTML",
+   "label": "Manpower Summary"
+  },
+  {
    "fieldname": "material_section",
    "fieldtype": "Section Break",
    "label": "Material Detail"
@@ -286,6 +267,21 @@
    "options": "Daily Material Cashflow"
   },
   {
+   "fieldname": "wp_material_html",
+   "fieldtype": "HTML",
+   "label": "Material Summary"
+  },
+  {
+   "fieldname": "tab_progress",
+   "fieldtype": "Tab Break",
+   "label": "Progress"
+  },
+  {
+   "fieldname": "wp_progress_html",
+   "fieldtype": "HTML",
+   "label": "Progress"
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
@@ -295,45 +291,63 @@
    "read_only": 1
   },
   {
-   "fieldname": "calendar_tab",
+   "fieldname": "tab_overview",
    "fieldtype": "Tab Break",
-   "label": "Calendar"
+   "label": "Overview"
   },
   {
-   "fieldname": "distribution_tab",
+   "fieldname": "tab_tasks",
    "fieldtype": "Tab Break",
-   "label": "Distribution"
+   "label": "Tasks"
   },
   {
-   "fieldname": "equipment_tab",
+   "fieldname": "tab_equipment",
    "fieldtype": "Tab Break",
    "label": "Equipment"
   },
   {
-   "fieldname": "manpower_tab",
+   "fieldname": "tab_manpower",
    "fieldtype": "Tab Break",
    "label": "Manpower"
   },
   {
-   "fieldname": "material_tab",
+   "fieldname": "tab_material",
    "fieldtype": "Tab Break",
    "label": "Material"
   },
   {
-   "fieldname": "amended_from",
-   "fieldtype": "Link",
-   "label": "Amended From",
-   "no_copy": 1,
-   "options": "Weekly Plan",
-   "print_hide": 1,
+   "fieldname": "tab_holidays",
+   "fieldtype": "Tab Break",
+   "label": "Holidays"
+  },
+  {
+   "fieldname": "tab_distribution",
+   "fieldtype": "Tab Break",
+   "label": "Distribution"
+  },
+  {
+   "default": "8",
+   "fieldname": "working_hour_per_day",
+   "fieldtype": "Float",
+   "label": "Working Hour Per Day"
+  },
+  {
+   "fieldname": "available_hours",
+   "fieldtype": "Float",
+   "label": "Available Hours",
    "read_only": 1
+  },
+  {
+   "fieldname": "wp_equipment_html",
+   "fieldtype": "HTML",
+   "label": "Equipment Daily Distribution"
   }
  ],
  "grid_page_length": 50,
- "index_web_pages_for_search": 1,
  "is_submittable": 1,
+ "link_display_mode": "Search",
  "links": [],
- "modified": "2026-10-15 02:10:57.762379",
+ "modified": "2026-12-13 18:15:30.053043",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Weekly Plan",
@@ -385,7 +399,7 @@
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
- "search_fields": "project, monthly_plan,op_name",
+ "search_fields": "project",
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],

@@ -1,0 +1,20 @@
+{
+ "actions": [], "creation": "2026-11-24 12:00:00.000000", "doctype": "DocType", "editable_grid": 1, "engine": "InnoDB",
+  "field_order": ["s_no","description","category","row_type","source_tab","previous_amount","previous_pct","current_amount","current_pct","to_date_amount","to_date_pct","share_pct","remarks"],
+  "fields": [
+   {"fieldname":"s_no","fieldtype":"Data","hidden":1,"label":"S.No.","read_only":1},
+   {"fieldname":"description","fieldtype":"Data","in_list_view":1,"label":"Description","read_only":1},
+   {"fieldname":"category","fieldtype":"Select","label":"Category","options":"Labor\nEquipment\nFuel\nMaterial\nService\nSubcontract\nOverhead\nSubtotal\nTotal"},
+   {"fieldname":"row_type","fieldtype":"Select","label":"Row Type","options":"Section\nDetail\nTotal","read_only":1},
+   {"fieldname":"source_tab","fieldtype":"Data","label":"Source Tab","read_only":1},
+   {"fieldname":"previous_amount","fieldtype":"Currency","in_list_view":1,"label":"Previous Period","read_only":1},
+   {"fieldname":"previous_pct","fieldtype":"Percent","in_list_view":1,"label":"Previous %","read_only":1},
+   {"fieldname":"current_amount","fieldtype":"Currency","in_list_view":1,"label":"This Period","read_only":1},
+   {"fieldname":"current_pct","fieldtype":"Percent","in_list_view":1,"label":"This Period %","read_only":1},
+   {"fieldname":"to_date_amount","fieldtype":"Currency","in_list_view":1,"label":"To Date","read_only":1},
+   {"fieldname":"to_date_pct","fieldtype":"Percent","in_list_view":1,"label":"To Date %","read_only":1},
+   {"fieldname":"share_pct","fieldtype":"Percent","label":"Share %","read_only":1},
+   {"fieldname":"remarks","fieldtype":"Small Text","label":"Remarks"}
+  ],
+ "grid_page_length": 50, "index_web_pages_for_search": 1, "istable": 1, "links": [], "modified": "2026-11-24 12:00:00.000000", "modified_by": "Administrator", "module": "Construction Management", "name": "Daily Monitoring Detail Expense", "owner": "Administrator", "permissions": [{"create":1,"delete":1,"read":1,"role":"System Manager","write":1}], "quick_entry": 1, "row_format": "Dynamic", "rows_threshold_for_grid_search": 20, "sort_field": "modified", "sort_order": "DESC", "states": [], "track_changes": 1
+}

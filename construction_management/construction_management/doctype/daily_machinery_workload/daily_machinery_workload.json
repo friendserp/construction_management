@@ -9,6 +9,7 @@
   "task_id",
   "task_name",
   "id_mac",
+  "plate_no",
   "qty",
   "column_break_4",
   "day_1",
@@ -49,10 +50,19 @@
   },
   {
    "columns": 1,
+   "fieldname": "plate_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Plate No",
+   "options": "Equipment Master"
+  },
+  {
+   "columns": 1,
    "fieldname": "qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Planned this month"
+   "label": "Planned Hours",
+   "description": "Planned equipment hours of the week; Day 1..7 split them over the working days."
   },
   {
    "fieldname": "column_break_4",
@@ -118,7 +128,7 @@
   {
    "fieldname": "rental_rate",
    "fieldtype": "Float",
-   "label": "Rate"
+   "label": "Rate / Hr"
   },
   {
    "columns": 1,
@@ -137,7 +147,7 @@
   {
    "fieldname": "total_cost",
    "fieldtype": "Float",
-   "label": "total cost"
+   "label": "Total Cost"
   }
  ],
  "grid_page_length": 50,

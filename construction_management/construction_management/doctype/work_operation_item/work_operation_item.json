@@ -1,0 +1,78 @@
+{
+ "actions": [],
+ "creation": "2026-12-12 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "operation_name",
+  "machinery",
+  "price_share",
+  "standard_output",
+  "is_support",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "operation_name",
+   "fieldtype": "Data",
+   "label": "Operation",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "e.g. Production, Loading, Hauling, Placing, Compaction"
+  },
+  {
+   "fieldname": "machinery",
+   "fieldtype": "Link",
+   "label": "Usual Machinery",
+   "options": "Machinery",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Weekly Plan and Work Evaluation rows of this pay item and machine type pick this operation automatically."
+  },
+  {
+   "fieldname": "price_share",
+   "fieldtype": "Currency",
+   "label": "Price Share",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Part of the unit rate earned per unit by this operation."
+  },
+  {
+   "fieldname": "standard_output",
+   "fieldtype": "Float",
+   "label": "Std. Output / Hr",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Per machine hour, in the pay item unit."
+  },
+  {
+   "fieldname": "is_support",
+   "fieldtype": "Check",
+   "label": "Support",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Supports another operation (e.g. roller behind the grader): records no qty, price share 0."
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "label": "Remarks"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-12 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Work Operation Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "show_title_field_in_link": 1,
+ "title_field": "operation_name",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

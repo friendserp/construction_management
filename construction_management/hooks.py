@@ -45,10 +45,7 @@ required_apps = ["erpnext"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {
-	"Project": "public/js/project.js",
-	"Timesheet": "public/js/timesheet.js"
-}
+# doctype_js: Project and Timesheet have no client scripts in this app (the files never existed).
 
 doctype_tree_js = {
 	"Task": "public/js/task_tree.js"
@@ -267,13 +264,15 @@ doc_events = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# Task and Project custom fields and property setters this app relies on (BOQ fields, CBD link,
+# resource tables, contract dates, cost roll-ups). `total_expense_claim` is HRMS's own field.
 fixtures = [
-    {
-        "dt": "Custom Field",
-        "filters": [["dt", "in", ["Timesheet", "Project", "Task", "Timesheet Detail"]]]
-    },
-    {
-        "dt": "Property Setter",
-        "filters": [["doc_type", "in", ["Timesheet", "Project", "Task", "Timesheet Detail"]]]
-    }
+	{
+		"dt": "Custom Field",
+		"filters": [["dt", "in", ["Task", "Project"]], ["fieldname", "!=", "total_expense_claim"]],
+	},
+	{
+		"dt": "Property Setter",
+		"filters": [["doc_type", "in", ["Task", "Project"]]],
+	},
 ]

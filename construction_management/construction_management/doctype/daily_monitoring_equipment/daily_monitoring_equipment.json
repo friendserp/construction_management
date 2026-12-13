@@ -1,0 +1,310 @@
+{
+ "actions": [],
+ "creation": "2026-11-24 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "equipment",
+  "plate_no",
+  "ownership",
+  "use_type",
+  "equipment_group",
+  "actual_oh",
+  "subgroup",
+  "planned_oh",
+  "mobilization_hr",
+  "previous_operational_hr",
+  "previous_idle_hr",
+  "previous_down_hr",
+  "previous_mobilization_hr",
+  "to_date_operational_hr",
+  "to_date_idle_hr",
+  "to_date_down_hr",
+  "to_date_mobilization_hr",
+  "idle_section",
+  "idle_fl",
+  "idle_ad",
+  "idle_op",
+  "idle_ed",
+  "idle_wc",
+  "idle_lc",
+  "idle_su",
+  "total_idle_hr",
+  "payable_idle_hr",
+  "non_payable_idle_hr",
+  "down_section",
+  "down_wp",
+  "down_rp",
+  "down_ds",
+  "down_ur",
+  "total_down_hr",
+  "expense_section",
+  "rental_rate_op",
+  "rental_rate_idle",
+  "rental_expense_op",
+  "rental_expense_idle",
+  "total_rental_expense",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "equipment",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Equipment",
+   "options": "Machinery"
+  },
+  {
+   "fieldname": "plate_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Plate Number",
+   "options": "Equipment Master"
+  },
+  {
+   "columns": 1,
+   "default": "Own",
+   "fieldname": "ownership",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Ownership",
+   "options": "Own\nRental"
+  },
+  {
+   "columns": 1,
+   "default": "Direct",
+   "fieldname": "use_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Use Type",
+   "options": "Direct\nIndirect"
+  },
+  {
+   "fieldname": "equipment_group",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Equipment Group",
+   "options": "Heavy Duty Machinery\nPlants\nTrucks\nLight Vehicle\nAuxiliary"
+  },
+  {
+   "fieldname": "subgroup",
+   "fieldtype": "Data",
+   "label": "Sub Group"
+  },
+  {
+   "fieldname": "planned_oh",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Planned OH",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_oh",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Actual OH"
+  },
+  {
+   "fieldname": "mobilization_hr",
+   "fieldtype": "Float",
+   "label": "Mobilization Hour"
+  },
+  {
+   "fieldname": "previous_operational_hr",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Previous Operational Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_idle_hr",
+   "fieldtype": "Float",
+   "label": "Previous Idle Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_down_hr",
+   "fieldtype": "Float",
+   "label": "Previous Down Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_mobilization_hr",
+   "fieldtype": "Float",
+   "label": "Previous Mobilization Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_operational_hr",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "To Date Operational Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_idle_hr",
+   "fieldtype": "Float",
+   "label": "To Date Idle Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_down_hr",
+   "fieldtype": "Float",
+   "label": "To Date Down Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_mobilization_hr",
+   "fieldtype": "Float",
+   "label": "To Date Mobilization Hr",
+   "read_only": 1
+  },
+  {
+   "fieldname": "idle_section",
+   "fieldtype": "Section Break",
+   "label": "Idle Hours"
+  },
+  {
+   "fieldname": "idle_fl",
+   "fieldtype": "Float",
+   "label": "FL"
+  },
+  {
+   "fieldname": "idle_ad",
+   "fieldtype": "Float",
+   "label": "AD"
+  },
+  {
+   "fieldname": "idle_op",
+   "fieldtype": "Float",
+   "label": "OP"
+  },
+  {
+   "fieldname": "idle_ed",
+   "fieldtype": "Float",
+   "label": "ED"
+  },
+  {
+   "fieldname": "idle_wc",
+   "fieldtype": "Float",
+   "label": "WC"
+  },
+  {
+   "fieldname": "idle_lc",
+   "fieldtype": "Float",
+   "label": "LC"
+  },
+  {
+   "fieldname": "idle_su",
+   "fieldtype": "Float",
+   "label": "SU"
+  },
+  {
+   "fieldname": "total_idle_hr",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Idle Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payable_idle_hr",
+   "fieldtype": "Float",
+   "label": "Payable Idle Hours"
+  },
+  {
+   "fieldname": "non_payable_idle_hr",
+   "fieldtype": "Float",
+   "label": "Non-payable Idle Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "down_section",
+   "fieldtype": "Section Break",
+   "label": "Down Hours"
+  },
+  {
+   "fieldname": "down_wp",
+   "fieldtype": "Float",
+   "label": "WP"
+  },
+  {
+   "fieldname": "down_rp",
+   "fieldtype": "Float",
+   "label": "RP"
+  },
+  {
+   "fieldname": "down_ds",
+   "fieldtype": "Float",
+   "label": "DS"
+  },
+  {
+   "fieldname": "down_ur",
+   "fieldtype": "Float",
+   "label": "UR"
+  },
+  {
+   "fieldname": "total_down_hr",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Down Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expense_section",
+   "fieldtype": "Section Break",
+   "label": "Rental Expense"
+  },
+  {
+   "fieldname": "rental_rate_op",
+   "fieldtype": "Currency",
+   "label": "Operational Rental Rate"
+  },
+  {
+   "fieldname": "rental_rate_idle",
+   "fieldtype": "Currency",
+   "label": "Idle Rental Rate"
+  },
+  {
+   "fieldname": "rental_expense_op",
+   "fieldtype": "Currency",
+   "label": "Operational Rental Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rental_expense_idle",
+   "fieldtype": "Currency",
+   "label": "Idle Rental Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_rental_expense",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Rental Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "istable": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-11-26 13:02:46.613411",
+ "modified_by": "Administrator",
+ "module": "Construction Management",
+ "name": "Daily Monitoring Equipment",
+ "owner": "Administrator",
+ "permissions": [],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

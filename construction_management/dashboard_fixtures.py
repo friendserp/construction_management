@@ -163,7 +163,7 @@ def create_number_cards():
 		},
 		{
 			"name": "Payment Certificates",
-			"label": "Payment Certificates",
+			"label": "Subcontract Payment Certificates",
 			"type": "Document Type",
 			"document_type": "Subcontract Payment Certificate",
 			"function": "Count",
@@ -240,6 +240,60 @@ def create_number_cards():
 			"filters_json": json.dumps([["Daily Resource Report", "docstatus", "=", 1]]),
 			"dynamic_filters_json": "",
 			"color": "#ff5858",
+		},
+		{
+			"name": "Weekly Plans",
+			"label": "Weekly Plans",
+			"type": "Document Type",
+			"document_type": "Weekly Plan",
+			"function": "Count",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Construction Management",
+			"filters_json": json.dumps([["Weekly Plan", "docstatus", "<", 2]]),
+			"dynamic_filters_json": "",
+			"color": "#5e64ff",
+		},
+		{
+			"name": "Submitted Daily Reports",
+			"label": "Submitted Daily Reports",
+			"type": "Document Type",
+			"document_type": "Daily Monitoring",
+			"function": "Count",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Construction Management",
+			"filters_json": json.dumps([["Daily Monitoring", "docstatus", "=", 1]]),
+			"dynamic_filters_json": "",
+			"color": "#30a66d",
+		},
+		{
+			"name": "Executed Amount",
+			"label": "Executed Amount",
+			"type": "Document Type",
+			"document_type": "Daily Monitoring",
+			"function": "Sum",
+			"aggregate_function_based_on": "total_actual_amount",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Construction Management",
+			"filters_json": json.dumps([["Daily Monitoring", "docstatus", "=", 1]]),
+			"dynamic_filters_json": "",
+			"color": "#30a66d",
+		},
+		{
+			"name": "Certified Work",
+			"label": "Certified Work",
+			"type": "Document Type",
+			"document_type": "Interim Payment Certificate",
+			"function": "Sum",
+			"aggregate_function_based_on": "work_done_this",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Contract Administration",
+			"filters_json": json.dumps([["Interim Payment Certificate", "docstatus", "=", 1]]),
+			"dynamic_filters_json": "",
+			"color": "#e86c13",
 		},
 	]
 	for card in cards:
@@ -329,6 +383,36 @@ def create_dashboard_charts():
 			"module": "Monitoring and Evaluation",
 			"color": "#28a745",
 		},
+		{
+			"chart_name": "Executed Amount by Project",
+			"chart_type": "Group By",
+			"document_type": "Daily Monitoring",
+			"type": "Bar",
+			"group_by_type": "Sum",
+			"group_by_based_on": "project",
+			"aggregate_function_based_on": "total_actual_amount",
+			"filters_json": json.dumps([["Daily Monitoring", "docstatus", "=", 1]]),
+			"dynamic_filters_json": "",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Construction Management",
+			"color": "#30a66d",
+		},
+		{
+			"chart_name": "Certified Work by Project",
+			"chart_type": "Group By",
+			"document_type": "Interim Payment Certificate",
+			"type": "Bar",
+			"group_by_type": "Sum",
+			"group_by_based_on": "project",
+			"aggregate_function_based_on": "work_done_this",
+			"filters_json": json.dumps([["Interim Payment Certificate", "docstatus", "=", 1]]),
+			"dynamic_filters_json": "",
+			"is_public": 1,
+			"is_standard": 1,
+			"module": "Contract Administration",
+			"color": "#e86c13",
+		},
 	]
 	for chart in charts:
 		_upsert_dashboard_chart(chart)
@@ -377,6 +461,23 @@ def create_custom_blocks():
 			"style": _workflow_style(),
 		},
 		{
+			"name": "Planning Process Flow",
+			"html": _workflow_html(
+				"Planning, Site Monitoring & Payment",
+				"fa-calendar-check-o",
+				"#5e64ff",
+				[
+					("1. BOQ", "Task tree + Cost Break Down", "Pay items, quantities, rates and unit-rate analysis."),
+					("2. Master Plan", "Master Plan", "Whole contract: calendar, workload, resources, CPM."),
+					("3. Year / Month", "Operational Plan → Monthly Plan", "Budget year and monthly targets."),
+					("4. Week", "Weekly Plan", "Pay items, machines, crews and materials for the week."),
+					("5. Day", "Daily Monitoring", "Work Evaluation, progress, OID, cost and revenue."),
+					("6. Payment", "Interim Payment Certificate", "Monthly certificate to the client from site quantities."),
+				],
+			),
+			"style": _workflow_style(),
+		},
+		{
 			"name": "Monitoring Process Flow",
 			"html": _workflow_html(
 				"Monitoring & Evaluation Flow",
@@ -418,11 +519,18 @@ def create_dashboards():
 			"module": "Construction Management",
 			"cards": [
 				{"card": "Construction Projects"},
+				{"card": "Weekly Plans"},
+				{"card": "Submitted Daily Reports"},
+				{"card": "Executed Amount"},
+				{"card": "Certified Work"},
 				{"card": "Purchased Bids"},
 				{"card": "Active Subcontract Agreements"},
-				{"card": "Daily Report Profit"},
 			],
-			"charts": [{"chart": "Construction Project Trend", "width": "Full"}],
+			"charts": [
+				{"chart": "Executed Amount by Project", "width": "Half"},
+				{"chart": "Certified Work by Project", "width": "Half"},
+				{"chart": "Construction Project Trend", "width": "Full"},
+			],
 		},
 		{
 			"dashboard_name": "Bid",
@@ -438,11 +546,15 @@ def create_dashboards():
 			"dashboard_name": "Contract Administration",
 			"module": "Contract Administration",
 			"cards": [
+				{"card": "Certified Work"},
 				{"card": "Active Subcontract Agreements"},
 				{"card": "Submitted BOQs"},
 				{"card": "Payment Certificates"},
 			],
-			"charts": [{"chart": "Agreement Value by Project", "width": "Full"}],
+			"charts": [
+				{"chart": "Certified Work by Project", "width": "Half"},
+				{"chart": "Agreement Value by Project", "width": "Half"},
+			],
 		},
 		{
 			"dashboard_name": "Monitoring and Evaluation",
@@ -538,8 +650,10 @@ def _home_guide_html():
 			<div class="stats-icon"><i class="fa fa-hard-hat"></i></div>
 			<div class="stats-content">
 				<h5>Construction Management Hub</h5>
-				<p>End-to-end flow: <strong>Bid</strong> → win work → <strong>Contract Administration</strong> →
-				<strong>Monitoring &amp; Evaluation</strong> on every active project.</p>
+				<p>End-to-end flow: <strong>Bid</strong> → win work → <strong>BOQ &amp; Planning</strong>
+				(Master → Weekly Plan) → <strong>Daily Monitoring</strong> on site →
+				<strong>Interim Payment Certificate</strong> to the client, with subcontracts and claims in
+				<strong>Contract Administration</strong>.</p>
 			</div>
 		</div>
 	"""

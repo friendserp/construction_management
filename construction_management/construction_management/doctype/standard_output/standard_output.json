@@ -60,7 +60,7 @@
   },
   {
    "depends_on": "eval:doc.leading_resource == \"Machinery\"",
-   "fetch_from": "machinery_id.machinery_name",
+   "fetch_from": "machinery_id.type",
    "fieldname": "machinery_name",
    "fieldtype": "Data",
    "label": "Machinery Name",
@@ -182,7 +182,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-15 02:10:57.014693",
+ "modified": "2026-12-13 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Standard Output",

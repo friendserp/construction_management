@@ -1,0 +1,203 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "task",
+  "pay_item_no",
+  "description",
+  "unit",
+  "bill",
+  "bill_description",
+  "column_break_qty",
+  "contract_qty",
+  "rate",
+  "previous_qty",
+  "dm_qty",
+  "this_qty",
+  "measured",
+  "to_date_qty",
+  "progress_pct",
+  "column_break_amount",
+  "contract_amount",
+  "previous_amount",
+  "this_amount",
+  "to_date_amount",
+  "remaining_amount",
+  "remarks",
+  "currency"
+ ],
+ "fields": [
+  {
+   "fieldname": "task",
+   "fieldtype": "Link",
+   "label": "Pay Item",
+   "options": "Task",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "pay_item_no",
+   "fieldtype": "Data",
+   "label": "Pay Item No",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "in_list_view": 1,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bill",
+   "fieldtype": "Link",
+   "label": "Bill",
+   "options": "Task",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bill_description",
+   "fieldtype": "Data",
+   "label": "Bill Description",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_qty",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contract_qty",
+   "fieldtype": "Float",
+   "label": "Contract Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "label": "Rate",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_qty",
+   "fieldtype": "Float",
+   "label": "Previous Qty",
+   "description": "To-date qty of the previous submitted IPC.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dm_qty",
+   "fieldtype": "Float",
+   "label": "Daily Monitoring Qty",
+   "description": "Executed qty of the submitted Daily Monitoring reports in the period (reference).",
+   "read_only": 1
+  },
+  {
+   "fieldname": "this_qty",
+   "fieldtype": "Float",
+   "label": "This Period Qty",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Certified qty this period. Starts from Daily Monitoring; edit it to the measured qty. Measurement rows of this pay item replace it."
+  },
+  {
+   "fieldname": "measured",
+   "fieldtype": "Check",
+   "label": "From Measurement",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_qty",
+   "fieldtype": "Float",
+   "label": "To Date Qty",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "progress_pct",
+   "fieldtype": "Percent",
+   "label": "To Date %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_amount",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contract_amount",
+   "fieldtype": "Currency",
+   "label": "Contract Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_amount",
+   "fieldtype": "Currency",
+   "label": "Previous Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "this_amount",
+   "fieldtype": "Currency",
+   "label": "This Period Amount",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_amount",
+   "fieldtype": "Currency",
+   "label": "To Date Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remaining_amount",
+   "fieldtype": "Currency",
+   "label": "Remaining Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "hidden": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Contract Administration",
+ "name": "IPC Item",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

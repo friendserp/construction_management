@@ -8,20 +8,22 @@
  "field_order": [
   "section_no",
   "crew_no",
+  "machinery",
+  "plate_no",
   "activity",
   "description",
   "from_km",
   "to_km",
   "offset_km",
   "output",
+  "available_hr",
+  "planned_hr",
   "responsible_person",
   "column_break_aqds",
   "unit",
-  "expected_amount",
-  "available_hr",
-  "planned_hr",
   "qty",
-  "unit_price_share"
+  "unit_price_share",
+  "expected_amount"
  ],
  "fields": [
   {
@@ -100,7 +102,8 @@
    "fieldname": "expected_amount",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Expected Amount"
+   "label": "Expected Amount",
+   "read_only": 1
   },
   {
    "fieldname": "responsible_person",
@@ -119,11 +122,28 @@
   {
    "fieldname": "column_break_aqds",
    "fieldtype": "Column Break"
+  },
+  {
+   "columns": 1,
+   "fieldname": "machinery",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Machinery",
+   "options": "Machinery"
+  },
+  {
+   "columns": 1,
+   "fieldname": "plate_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Plate No",
+   "options": "Equipment Master"
   }
  ],
  "istable": 1,
+ "link_display_mode": "Search",
  "links": [],
- "modified": "2026-06-02 12:32:13.240869",
+ "modified": "2026-12-05 12:02:05.317637",
  "modified_by": "Administrator",
  "module": "Monitoring and Evaluation",
  "name": "Weekly Action Plan Item",

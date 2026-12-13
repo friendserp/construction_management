@@ -79,7 +79,7 @@ def get_project_tasks(project):
 			"exp_start_date", "exp_end_date", "custom_todate_exexuted_qty",
 			"task_duration_in_days",
 		],
-		order_by="creation asc",
+		order_by="lft asc",
 		limit_page_length=0,
 	)
 
@@ -465,6 +465,61 @@ def _distribute_resources(resources, rows_by_task, columns, kind):
 	return result
 
 
+def _task_summary_parents(task_ids):
+	ids = list(dict.fromkeys([tid for tid in task_ids if tid]))
+	if not ids:
+		return {}
+	fields = ["name", "subject", "parent_task", "is_group", "lft"]
+	task_meta = {
+		t.name: t
+		for t in frappe.get_all("Task", filters={"name": ["in", ids]}, fields=fields)
+	}
+	parent_ids = list({
+		t.parent_task
+		for t in task_meta.values()
+		if t.parent_task and t.parent_task not in task_meta
+	})
+	if parent_ids:
+		for t in frappe.get_all("Task", filters={"name": ["in", parent_ids]}, fields=fields):
+			task_meta[t.name] = t
+
+	result = {}
+	for task_id in ids:
+		task = task_meta.get(task_id)
+		if not task:
+			result[task_id] = {
+				"task_parent": None,
+				"task_is_group": 0,
+				"task_lft": 0.0,
+				"summary_parent_id": task_id,
+				"summary_parent_name": task_id,
+				"summary_parent_lft": 0.0,
+			}
+			continue
+
+		parent = task_meta.get(task.parent_task) if task.parent_task else None
+		if task.parent_task and (parent is None or cint(parent.is_group)):
+			summary_id = task.parent_task
+			summary = parent
+			summary_name = (summary.subject if summary else None) or summary_id
+			summary_lft = flt(summary.lft) if summary and summary.lft not in (None, "") else flt(task.lft)
+		else:
+			summary_id = task_id
+			summary = task
+			summary_name = task.subject or task_id
+			summary_lft = flt(task.lft)
+
+		result[task_id] = {
+			"task_parent": task.parent_task,
+			"task_is_group": cint(task.is_group),
+			"task_lft": flt(task.lft),
+			"summary_parent_id": summary_id,
+			"summary_parent_name": summary_name,
+			"summary_parent_lft": summary_lft,
+		}
+	return result
+
+
 @frappe.whitelist()
 def get_monthly_distribution(
 	holiday_list=None, country=None, holidays=None, start_date=None, end_date=None,
@@ -516,6 +571,8 @@ def get_monthly_distribution(
 			"season_index": season_no,
 			"working_days": _count_working_days(seg_start, seg_end, holiday_dates),
 		})
+
+	task_meta = _task_summary_parents([task.get("task_id") for task in tasks])
 
 	rows = []
 	for task in tasks:
@@ -613,14 +670,16 @@ def get_monthly_distribution(
 				"manual": i in manual_values,
 			}
 
-		rows.append({
+		row = {
 			"task_id": task_id, "task_name": task.get("task_name"),
 			"series": task.get("series"), "uom": task.get("uom"),
 			"contract_qty": qty, "unit_rate": rate, "total_planned_qty": qty,
 			"distributed_qty": round(distributed, 4), "has_manual": has_manual,
 			"total_planned_amount": round(qty * rate, 2),
 			"total_working_days": total_wd, "cells": cells,
-		})
+		}
+		row.update(task_meta.get(task_id, {}))
+		rows.append(row)
 
 	result = {
 		"columns": columns, "rows": rows,
@@ -690,7 +749,8 @@ def _topo_order(nodes, succ, pred):
 	return result
 
 
-def _run_cpm(axis, start_idx, nodes, edges):
+def _run_cpm(axis, start_idx, nodes, edges, start_overrides=None):
+	start_overrides = start_overrides or {}
 	succ = {n: [] for n in nodes}
 	pred = {n: [] for n in nodes}
 	for p, s, rel, lag, lead in edges:
@@ -708,7 +768,7 @@ def _run_cpm(axis, start_idx, nodes, edges):
 		dur = nodes[n]
 		span = max(cint(dur) - 1, 0)
 		if not pred[n]:
-			es[n] = start_idx
+			es[n] = start_overrides.get(n, start_idx)
 		else:
 			best = start_idx
 			for p, rel, lag, lead in pred[n]:
@@ -784,7 +844,7 @@ def compute_schedule(start_date=None, end_date=None, holidays=None, tasks=None,
 	if not axis:
 		frappe.throw(_("No working days found in the selected project period."))
 
-	nodes, task_meta = {}, {}
+	nodes, task_meta, own_start = {}, {}, {}
 	for task in tasks:
 		tid = task.get("task_id")
 		if not tid or tid in nodes:
@@ -792,6 +852,8 @@ def compute_schedule(start_date=None, end_date=None, holidays=None, tasks=None,
 		dur = _duration_days(task.get("duration") or task.get("task_duration_in_days"))
 		nodes[tid] = max(dur, 1)
 		task_meta[tid] = task
+		if task.get("start_date"):
+			own_start[tid] = _snap_forward(axis, task.get("start_date"))
 	if not nodes:
 		return {"rows": [], "critical_path": [], "critical_path_duration_in_day": 0}
 
@@ -802,13 +864,10 @@ def compute_schedule(start_date=None, end_date=None, holidays=None, tasks=None,
 			edges.append((pred, succ_task,
 			              row.get("relationship_type") or "Finish to Start",
 			              row.get("lag_days") or 0, row.get("lead_days") or 0))
-	if not edges:
-		ordered = list(nodes.keys())
-		for i in range(1, len(ordered)):
-			edges.append((ordered[i - 1], ordered[i], "Finish to Start", 0, 0))
-
 	start_idx = _snap_forward(axis, getdate(start_date_of_first_task or start_date))
-	cpm = _run_cpm(axis, start_idx, nodes, edges)
+	# MP-1: without explicit sequencing, do not invent a Finish-to-Start chain in creation
+	# order. Each task keeps its own planned start (snapped to a working day).
+	cpm = _run_cpm(axis, start_idx, nodes, edges, start_overrides=own_start if not edges else None)
 
 	rows = []
 	for tid, meta in task_meta.items():
@@ -830,6 +889,9 @@ def compute_schedule(start_date=None, end_date=None, holidays=None, tasks=None,
 	critical_duration = max(critical_duration, 0)
 
 	if cint(write_back):
+		# MP-2: writing dates back to Task needs write permission on every task.
+		for r in rows:
+			frappe.has_permission("Task", "write", doc=r["task_id"], throw=True)
 		for r in rows:
 			frappe.db.set_value(
 				"Task", r["task_id"],

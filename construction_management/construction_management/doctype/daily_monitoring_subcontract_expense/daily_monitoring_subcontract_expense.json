@@ -1,0 +1,18 @@
+{
+ "actions": [], "creation": "2026-11-24 12:00:00.000000", "doctype": "DocType", "editable_grid": 1, "engine": "InnoDB",
+ "field_order": ["contractor","description","uom","qty_previous","qty_this_period","qty_to_date","rate","previous_amount","current_amount","to_date_amount","remarks"],
+ "fields": [
+  {"fieldname":"contractor","fieldtype":"Link","in_list_view":1,"label":"Subcontractor","options":"Subcontractor"},
+  {"fieldname":"description","fieldtype":"Data","in_list_view":1,"label":"Work Description","reqd":1},
+  {"fieldname":"uom","fieldtype":"Link","in_list_view":1,"label":"Unit","options":"UOM"},
+  {"fieldname":"qty_previous","fieldtype":"Float","in_list_view":1,"label":"Previous Qty"},
+  {"fieldname":"qty_this_period","fieldtype":"Float","in_list_view":1,"label":"This Period Qty"},
+  {"fieldname":"qty_to_date","fieldtype":"Float","in_list_view":1,"label":"To Date Qty","read_only":1},
+  {"fieldname":"rate","fieldtype":"Currency","in_list_view":1,"label":"Rate"},
+  {"fieldname":"previous_amount","fieldtype":"Currency","label":"Previous Amount","read_only":1},
+  {"fieldname":"current_amount","fieldtype":"Currency","in_list_view":1,"label":"This Period Amount","read_only":1},
+  {"fieldname":"to_date_amount","fieldtype":"Currency","label":"To Date Amount","read_only":1},
+  {"fieldname":"remarks","fieldtype":"Small Text","label":"Remarks"}
+ ],
+ "grid_page_length": 50, "index_web_pages_for_search": 1, "istable": 1, "links": [], "modified": "2026-11-24 12:00:00.000000", "modified_by": "Administrator", "module": "Construction Management", "name": "Daily Monitoring Subcontract Expense", "owner": "Administrator", "permissions": [{"create":1,"delete":1,"read":1,"role":"System Manager","write":1}], "quick_entry": 1, "row_format": "Dynamic", "rows_threshold_for_grid_search": 20, "sort_field": "modified", "sort_order": "DESC", "states": [], "track_changes": 1
+}

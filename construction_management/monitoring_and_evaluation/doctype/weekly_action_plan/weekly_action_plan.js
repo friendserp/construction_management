@@ -18,8 +18,12 @@ frappe.ui.form.on('Weekly Action Plan', {
 		frm.set_query('activity', 'action_plan_items', function() {
 			return { filters: { project: frm.doc.project } };
 		});
+		frm.set_query('plate_no', 'action_plan_items', function() {
+			return {};
+		});
 	},
 	refresh: function(frm) {
+		calculate_total_fields(frm);
 		if (!frm.is_new()) {
 			frm.add_custom_button(__('Create Daily Report'), function() {
 				let drr_doc = frappe.model.get_new_doc("Daily Resource Report");
@@ -63,7 +67,7 @@ frappe.ui.form.on('Weekly Action Plan', {
 		calculate_summary(frm);
 	},
 	fuel_price: function(frm) {
-		frm.doc.equipment_items.forEach(row => {
+		(frm.doc.equipment_items || []).forEach(row => {
 			calculate_equipment_cost(frm, row.doctype, row.name);
 		});
 		calculate_summary(frm);
@@ -71,7 +75,6 @@ frappe.ui.form.on('Weekly Action Plan', {
 	action_plan_items_remove: function(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
 		const resource_tables = ['manpower_items', 'material_items', 'equipment_items'];
-		
 		resource_tables.forEach(table_fieldname => {
 			let items = frm.doc[table_fieldname] || [];
 			for (let i = items.length - 1; i >= 0; i--) {
@@ -81,12 +84,16 @@ frappe.ui.form.on('Weekly Action Plan', {
 			}
 			frm.refresh_field(table_fieldname);
 		});
-		
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	}
 });
 
 frappe.ui.form.on('Weekly Action Plan Item', {
+	machinery: function(frm, cdt, cdn) {
+		let row = locals[cdt][cdn];
+		frappe.model.set_value(cdt, cdn, 'plate_no', '');
+	},
 	activity: function(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
 		if (row.activity) {
@@ -132,6 +139,7 @@ frappe.ui.form.on('Weekly Action Plan Item', {
 						frm.refresh_field('equipment_items');
 
 						calculate_summary(frm);
+						calculate_total_fields(frm);
 					}
 				}
 			});
@@ -147,11 +155,16 @@ frappe.ui.form.on('Weekly Action Plan Item', {
 			}
 		});
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	unit_price_share: function (frm, cdt, cdn) {
 		calculate_expected_amount(frm, cdt, cdn);
 		calculate_summary(frm);
-	}
+		calculate_total_fields(frm);
+	},
+	planned_hr: function(frm, cdt, cdn) { calculate_total_fields(frm); },
+	available_hr: function(frm, cdt, cdn) { calculate_total_fields(frm); },
+	expected_amount: function(frm, cdt, cdn) { calculate_total_fields(frm); },
 });
 
 frappe.ui.form.on('Weekly Action Plan Manpower', {
@@ -166,15 +179,19 @@ frappe.ui.form.on('Weekly Action Plan Manpower', {
 	no_of_workers: function (frm, cdt, cdn) {
 		calculate_manpower_total(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	hours: function (frm, cdt, cdn) {
 		calculate_manpower_total(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	cost_rate: function (frm, cdt, cdn) {
 		calculate_manpower_total(frm, cdt, cdn);
 		calculate_summary(frm);
-	}
+		calculate_total_fields(frm);
+	},
+	manpower_items_remove: function(frm) { calculate_summary(frm); calculate_total_fields(frm); },
 });
 
 frappe.ui.form.on('Weekly Action Plan Equipment', {
@@ -189,19 +206,24 @@ frappe.ui.form.on('Weekly Action Plan Equipment', {
 	total_hours: function (frm, cdt, cdn) {
 		calculate_equipment_cost(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	fuel_rate: function (frm, cdt, cdn) {
 		calculate_equipment_cost(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	rental_rate: function (frm, cdt, cdn) {
 		calculate_equipment_cost(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	is_rental: function (frm, cdt, cdn) {
 		calculate_equipment_cost(frm, cdt, cdn);
 		calculate_summary(frm);
-	}
+		calculate_total_fields(frm);
+	},
+	equipment_items_remove: function(frm) { calculate_summary(frm); calculate_total_fields(frm); },
 });
 
 frappe.ui.form.on('Weekly Action Plan Material', {
@@ -216,118 +238,131 @@ frappe.ui.form.on('Weekly Action Plan Material', {
 	consumption_rate: function (frm, cdt, cdn) {
 		calculate_material_amount(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	unit_price: function (frm, cdt, cdn) {
 		calculate_material_amount(frm, cdt, cdn);
 		calculate_summary(frm);
+		calculate_total_fields(frm);
 	},
 	total_qty: function (frm, cdt, cdn) {
-		let row = locals[cdt][cdn];
-		frappe.model.set_value(cdt, cdn, 'amount', flt(row.total_qty) * flt(row.unit_price));
+		calculate_material_amount(frm, cdt, cdn);
 		calculate_summary(frm);
-	}
-});
-
-frappe.ui.form.on('Weekly Action Plan Subcontractor', {
-	activity: function(frm, cdt, cdn) {
-		calculate_subcontractor_amount(frm, cdt, cdn);
+		calculate_total_fields(frm);
 	},
-	qty: function (frm, cdt, cdn) {
-		calculate_subcontractor_amount(frm, cdt, cdn);
-		calculate_summary(frm);
-	},
-	unit_rate: function (frm, cdt, cdn) {
-		calculate_subcontractor_amount(frm, cdt, cdn);
-		calculate_summary(frm);
-	}
+	material_items_remove: function(frm) { calculate_summary(frm); calculate_total_fields(frm); },
 });
 
 frappe.ui.form.on('Weekly Action Plan Miscellaneous', {
-	amount: function (frm) {
+	amount: function(frm) {
 		calculate_summary(frm);
-	}
+		calculate_total_fields(frm);
+	},
+	miscellaneous_items_remove: function(frm) { calculate_summary(frm); calculate_total_fields(frm); },
 });
 
-var calculate_expected_amount = function (frm, cdt, cdn) {
-	var row = locals[cdt][cdn];
-	frappe.model.set_value(cdt, cdn, 'expected_amount', flt(row.qty) * flt(row.unit_price_share));
-};
+function calculate_expected_amount(frm, cdt, cdn) {
+	let row = locals[cdt][cdn];
+	let expected_amount = (parseFloat(row.qty) || 0) * (parseFloat(row.unit_price_share) || 0);
+	frappe.model.set_value(cdt, cdn, 'expected_amount', expected_amount);
+}
 
-var calculate_manpower_total = function (frm, cdt, cdn) {
-	var row = locals[cdt][cdn];
-	let total_hours = flt(row.no_of_workers) * flt(row.hours);
-	frappe.model.set_value(cdt, cdn, 'total_hours', total_hours);
-	frappe.model.set_value(cdt, cdn, 'amount', total_hours * flt(row.cost_rate));
-};
-
-var calculate_equipment_cost = function (frm, cdt, cdn) {
-	var row = locals[cdt][cdn];
-	let rental_cost = row.is_rental ? (flt(row.total_hours) * flt(row.rental_rate)) : 0;
-	let fuel_cost = flt(row.total_hours) * flt(row.fuel_rate) * flt(frm.doc.fuel_price);
-	frappe.model.set_value(cdt, cdn, 'total_cost', rental_cost + fuel_cost);
-};
-
-var calculate_material_amount = function (frm, cdt, cdn) {
-	var row = locals[cdt][cdn];
-	let activity_qty = 0;
-	if (row.action_plan_item_name) {
-		frm.doc.action_plan_items.forEach(item => {
-			if (item.name === row.action_plan_item_name) {
-				activity_qty = flt(item.qty);
-			}
-		});
-	} else if (row.activity) {
-		let item = (frm.doc.action_plan_items || []).find(i => i.activity === row.activity);
-		if (item) {
-			activity_qty = flt(item.qty);
-		}
-	}
-	let total_qty = activity_qty * flt(row.consumption_rate);
+function calculate_material_amount(frm, cdt, cdn) {
+	let row = locals[cdt][cdn];
+	let parent_row = (frm.doc.action_plan_items || []).find(item => item.name === row.action_plan_item_name);
+	let qty = parent_row ? (parseFloat(parent_row.qty) || 0) : 0;
+	let consumption = parseFloat(row.consumption_rate) || 0;
+	let total_qty = qty * consumption;
+	let amount = total_qty * (parseFloat(row.unit_price) || 0);
 	frappe.model.set_value(cdt, cdn, 'total_qty', total_qty);
-	frappe.model.set_value(cdt, cdn, 'amount', total_qty * flt(row.unit_price));
-};
+	frappe.model.set_value(cdt, cdn, 'amount', amount);
+}
 
-var calculate_subcontractor_amount = function (frm, cdt, cdn) {
-	var row = locals[cdt][cdn];
-	frappe.model.set_value(cdt, cdn, 'amount', flt(row.qty) * flt(row.unit_rate));
-};
+function calculate_manpower_total(frm, cdt, cdn) {
+	let row = locals[cdt][cdn];
+	let total_hours = (parseFloat(row.no_of_workers) || 0) * (parseFloat(row.hours) || 0);
+	let amount = total_hours * (parseFloat(row.cost_rate) || 0);
+	frappe.model.set_value(cdt, cdn, 'total_hours', total_hours);
+	frappe.model.set_value(cdt, cdn, 'amount', amount);
+}
 
-var calculate_summary = function (frm) {
-	let total_revenue = 0;
-	let total_cost = 0;
+function calculate_equipment_cost(frm, cdt, cdn) {
+	let row = locals[cdt][cdn];
+	let fuel_price = parseFloat(frm.doc.fuel_price) || 0;
+	let total_hours = parseFloat(row.total_hours) || 0;
+	let fuel_cost = (parseFloat(row.fuel_rate) || 0) * fuel_price * total_hours;
+	let rental_cost = 0;
+	if (row.is_rental) {
+		rental_cost = (parseFloat(row.rental_rate) || 0) * total_hours;
+	} else {
+		rental_cost = (parseFloat(row.unit_rate) || 0) * total_hours;
+	}
+	frappe.model.set_value(cdt, cdn, 'total_cost', fuel_cost + rental_cost);
+}
 
-	frm.doc.action_plan_items.forEach(row => { total_revenue += flt(row.expected_amount); });
-	
-	frm.doc.manpower_items.forEach(row => { total_cost += flt(row.amount); });
-	frm.doc.material_items.forEach(row => { total_cost += flt(row.amount); });
-	frm.doc.equipment_items.forEach(row => { total_cost += flt(row.total_cost); });
-	frm.doc.subcontractor_items.forEach(row => { total_cost += flt(row.amount); });
-	frm.doc.miscellaneous_items.forEach(row => { total_cost += flt(row.amount); });
+function sum_field(rows, key) {
+	return (rows || []).reduce((s, r) => s + (parseFloat(r[key]) || 0), 0);
+}
 
-	let overhead_amount = total_revenue * (flt(frm.doc.overhead_percentage) / 100);
-	let projected_profit = total_revenue - total_cost - overhead_amount;
+function calculate_total_fields(frm) {
+	frm.set_value('total_expected_amount', sum_field(frm.doc.action_plan_items, 'expected_amount'));
+	frm.set_value('total_material_amount', sum_field(frm.doc.material_items, 'amount'));
+	frm.set_value('total_manpower_amount', sum_field(frm.doc.manpower_items, 'amount'));
+	frm.set_value('total_equipment_amount', sum_field(frm.doc.equipment_items, 'total_cost'));
+	frm.set_value('total_misc_amount', sum_field(frm.doc.miscellaneous_items, 'amount'));
+}
 
-	frm.set_value('total_revenue', total_revenue);
-	frm.set_value('total_cost', total_cost);
+function calculate_summary(frm) {
+	calculate_total_fields(frm);
+	let revenue = sum_field(frm.doc.action_plan_items, 'expected_amount');
+
+	let material_cost = flt(frm.doc.total_material_amount);
+	let manpower_cost = flt(frm.doc.total_manpower_amount);
+	let equipment_cost = flt(frm.doc.total_equipment_amount);
+	let misc_cost = flt(frm.doc.total_misc_amount);
+
+	let direct_cost = material_cost + manpower_cost + equipment_cost + misc_cost;
+	let overhead_percentage = parseFloat(frm.doc.overhead_percentage) || 0;
+	let overhead_amount = direct_cost * (overhead_percentage / 100);
+	let total_cost = direct_cost + overhead_amount;
+	let projected_profit = revenue - total_cost;
+
+	frm.set_value('total_revenue', revenue);
 	frm.set_value('overhead_amount', overhead_amount);
+	frm.set_value('total_cost', total_cost);
 	frm.set_value('projected_profit', projected_profit);
-};
+}
 
 function setup_wap_source_link_buttons(frm) {
-	const configs = [
-		{ table: 'timesheet_entries', field: 'timesheet', doctype: 'Timesheet', group: __('Timesheets') },
-		{ table: 'daily_summaries', field: 'daily_resource_report', doctype: 'Daily Resource Report', group: __('Daily Reports') },
+	if (frm.is_new()) return;
+	const source_links = [
+		{ fieldname: 'activity', source_doctype: 'Task' },
+		{ fieldname: 'equipment', source_doctype: 'Equipment Master' },
+		{ fieldname: 'item', source_doctype: 'Material' },
+		{ fieldname: 'title', source_doctype: 'Manpower' }
 	];
+	const seen = new Set();
 
-	configs.forEach((cfg) => {
-		const seen = new Set();
-		(frm.doc[cfg.table] || []).forEach((row) => {
-			const docname = row[cfg.field];
-			if (!docname || seen.has(docname)) return;
-			seen.add(docname);
-			frm.add_custom_button(`${cfg.doctype}: ${docname}`, () => {
-				frappe.set_route('Form', cfg.doctype, docname);
-			}, cfg.group);
+	(frm.doc.action_plan_items || []).forEach(item => {
+		if (item.name && !seen.has(`Weekly Action Plan Item:${item.name}`)) {
+			seen.add(`Weekly Action Plan Item:${item.name}`);
+			frm.add_custom_button(
+				__('Action Plan Row {0}', [item.idx || '']),
+				() => frappe.set_route('Form', 'Weekly Action Plan Item', item.name),
+				__('Open Linked Rows')
+			);
+		}
+		source_links.forEach(({ fieldname, source_doctype }) => {
+			const source_name = item[fieldname];
+			if (!source_name) return;
+			const key = `${source_doctype}:${source_name}`;
+			if (seen.has(key)) return;
+			seen.add(key);
+			frm.add_custom_button(
+				__('{0}: {1}', [source_doctype, source_name]),
+				() => frappe.set_route('Form', source_doctype, source_name),
+				__('Open Sources')
+			);
 		});
 	});
 }

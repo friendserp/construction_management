@@ -1,11 +1,15 @@
 {
  "charts": [
   {
+   "chart_name": "Certified Work by Project",
+   "label": "Certified Work by Project"
+  },
+  {
    "chart_name": "Agreement Value by Project",
    "label": "Agreement Value by Project"
   }
  ],
- "content": "[{\"id\": \"contract_administrat\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h3\\\"><b>Contract Administration</b></span>\", \"col\": 12}}, {\"id\": \"agreement_value_by_project\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Agreement Value by Project\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"contract_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Contract Process Flow\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"active_subcontract_agreements\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Subcontract Agreements\", \"col\": 3}}, {\"id\": \"submitted_boqs\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Submitted BOQs\", \"col\": 3}}, {\"id\": \"payment_certificates\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment Certificates\", \"col\": 3}}, {\"id\": \"open_weekly_followups\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Weekly Followups\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Live Lists</b></span>\", \"col\": 12}}, {\"id\": \"submitted_boqs\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Submitted BOQs\", \"col\": 3}}, {\"id\": \"active_agreements\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Active Agreements\", \"col\": 3}}, {\"id\": \"recent_payment_certificates\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Payment Certificates\", \"col\": 3}}, {\"id\": \"open_weekly_followups\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Open Weekly Followups\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Actions</b></span>\", \"col\": 12}}, {\"id\": \"boq\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"BOQ\", \"col\": 3}}, {\"id\": \"subcontract_agreement\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Subcontract Agreement\", \"col\": 3}}, {\"id\": \"takeoff\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Takeoff\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"agreements_&_boq\", \"type\": \"card\", \"data\": {\"card_name\": \"Agreements & BOQ\", \"col\": 4}}, {\"id\": \"measurements_&_payments\", \"type\": \"card\", \"data\": {\"card_name\": \"Measurements & Payments\", \"col\": 4}}, {\"id\": \"followups_&_bonds\", \"type\": \"card\", \"data\": {\"card_name\": \"Followups & Bonds\", \"col\": 4}}, {\"id\": \"claims_&_extensions\", \"type\": \"card\", \"data\": {\"card_name\": \"Claims & Extensions\", \"col\": 4}}, {\"id\": \"variations_&_escalation\", \"type\": \"card\", \"data\": {\"card_name\": \"Variations & Escalation\", \"col\": 4}}]",
+ "content": "[{\"id\": \"contract_administrat\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h3\\\"\\u003e\\u003cb\\u003eContract Administration\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"certified_work\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certified Work\", \"col\": 3}}, {\"id\": \"active_subcontract_agreements\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Subcontract Agreements\", \"col\": 3}}, {\"id\": \"payment_certificates\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Payment Certificates\", \"col\": 3}}, {\"id\": \"open_weekly_followups\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Open Weekly Followups\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_actions\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eQuick Actions\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"interim_payment_certificate\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Interim Payment Certificate\", \"col\": 3}}, {\"id\": \"subcontract_agreement\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Subcontract Agreement\", \"col\": 3}}, {\"id\": \"subcontract_payment_certificat\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Subcontract Payment Certificate\", \"col\": 3}}, {\"id\": \"construction_hub\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Hub\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eLive Lists\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"client_payment_certificates\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Client Payment Certificates\", \"col\": 3}}, {\"id\": \"active_agreements\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Active Agreements\", \"col\": 3}}, {\"id\": \"recent_payment_certificates\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Payment Certificates\", \"col\": 3}}, {\"id\": \"open_weekly_followups\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Open Weekly Followups\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"certified_work_by_project\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Certified Work by Project\", \"col\": 6}}, {\"id\": \"agreement_value_by_project\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Agreement Value by Project\", \"col\": 6}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"client_payments\", \"type\": \"card\", \"data\": {\"card_name\": \"Client Payments\", \"col\": 4}}, {\"id\": \"subcontracts\", \"type\": \"card\", \"data\": {\"card_name\": \"Subcontracts\", \"col\": 4}}, {\"id\": \"subcontract_payments\", \"type\": \"card\", \"data\": {\"card_name\": \"Subcontract Payments\", \"col\": 4}}, {\"id\": \"followups_&_bonds\", \"type\": \"card\", \"data\": {\"card_name\": \"Followups & Bonds\", \"col\": 4}}, {\"id\": \"claims_&_extensions\", \"type\": \"card\", \"data\": {\"card_name\": \"Claims & Extensions\", \"col\": 4}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"contract_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Contract Process Flow\", \"col\": 12}}]",
  "creation": "2026-05-24 22:31:21.870719",
  "custom_blocks": [
   {
@@ -26,7 +30,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Agreements & BOQ",
+   "label": "Client Payments",
    "link_count": 0,
    "link_type": "DocType",
    "onboard": 0,
@@ -35,12 +39,41 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "BOQ",
+   "label": "Interim Payment Certificate",
    "link_count": 0,
-   "link_to": "BOQ",
+   "link_to": "Interim Payment Certificate",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Price Escalation Claim",
+   "link_count": 0,
+   "link_to": "Price Escalation Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Project Variation",
+   "link_count": 0,
+   "link_to": "Project Variation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Subcontracts",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
   },
   {
    "hidden": 0,
@@ -55,9 +88,9 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Takeoff",
+   "label": "BOQ",
    "link_count": 0,
-   "link_to": "Takeoff",
+   "link_to": "BOQ",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -65,11 +98,51 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Measurements & Payments",
+   "label": "Subcontractor Selection Criteria",
+   "link_count": 0,
+   "link_to": "Subcontractor Selection Criteria",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Subcontractor Criteria",
+   "link_count": 0,
+   "link_to": "Subcontractor Criteria",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Subcontractor Tracking Report",
+   "link_count": 0,
+   "link_to": "Subcontractor Tracking Report",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Subcontract Payments",
    "link_count": 0,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Takeoff",
+   "link_count": 0,
+   "link_to": "Takeoff",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   },
   {
    "hidden": 0,
@@ -178,69 +251,20 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Price Escalation Claim",
-   "link_count": 0,
-   "link_to": "Price Escalation Claim",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Variations & Escalation",
-   "link_count": 0,
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Project Variation",
-   "link_count": 0,
-   "link_to": "Project Variation",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Subcontractor Selection Criteria",
-   "link_count": 0,
-   "link_to": "Subcontractor Selection Criteria",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Subcontractor Criteria",
-   "link_count": 0,
-   "link_to": "Subcontractor Criteria",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
   }
  ],
- "modified": "2026-07-27 11:37:37.141561",
+ "modified": "2026-12-13 18:06:13.587280",
  "modified_by": "Administrator",
  "module": "Contract Administration",
  "name": "Contract Administration",
  "number_cards": [
   {
-   "label": "Active Subcontract Agreements",
-   "number_card_name": "Active Subcontract Agreements"
+   "label": "Certified Work",
+   "number_card_name": "Certified Work"
   },
   {
-   "label": "Submitted BOQs",
-   "number_card_name": "Submitted BOQs"
+   "label": "Active Subcontract Agreements",
+   "number_card_name": "Active Subcontract Agreements"
   },
   {
    "label": "Payment Certificates",
@@ -256,9 +280,9 @@
  "public": 1,
  "quick_lists": [
   {
-   "document_type": "BOQ",
-   "label": "Submitted BOQs",
-   "quick_list_filter": "{\"docstatus\": [\"=\", 1]}"
+   "document_type": "Interim Payment Certificate",
+   "label": "Client Payment Certificates",
+   "quick_list_filter": "{\"docstatus\": [\"<\", 2]}"
   },
   {
    "document_type": "Subcontract Agreement",
@@ -287,12 +311,12 @@
    "role": "System Manager"
   }
  ],
- "sequence_id": 19.0,
+ "sequence_id": 12.0,
  "shortcuts": [
   {
    "doc_view": "",
-   "label": "BOQ",
-   "link_to": "BOQ",
+   "label": "Interim Payment Certificate",
+   "link_to": "Interim Payment Certificate",
    "type": "DocType"
   },
   {
@@ -303,8 +327,8 @@
   },
   {
    "doc_view": "",
-   "label": "Takeoff",
-   "link_to": "Takeoff",
+   "label": "Subcontract Payment Certificate",
+   "link_to": "Subcontract Payment Certificate",
    "type": "DocType"
   },
   {
@@ -320,5 +344,7 @@
    "type": "Dashboard"
   }
  ],
- "title": "Contract Administration"
+ "standard": 1,
+ "title": "Contract Administration",
+ "type": "Workspace"
 }

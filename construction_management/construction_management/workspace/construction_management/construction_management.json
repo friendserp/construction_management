@@ -1,11 +1,15 @@
 {
  "charts": [
   {
-   "chart_name": "Construction Project Trend",
-   "label": "Construction Project Trend"
+   "chart_name": "Executed Amount by Project",
+   "label": "Executed Amount by Project"
+  },
+  {
+   "chart_name": "Certified Work by Project",
+   "label": "Certified Work by Project"
   }
  ],
- "content": "[{\"id\": \"construction_managem\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h3\\\"><b>Construction Management</b></span>\", \"col\": 12}}, {\"id\": \"construction_project_trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Construction Project Trend\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"construction_home_guide\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Construction Home Guide\", \"col\": 12}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"key_metrics\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Key Metrics</b></span>\", \"col\": 12}}, {\"id\": \"construction_projects\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Construction Projects\", \"col\": 3}}, {\"id\": \"purchased_bids\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Purchased Bids\", \"col\": 3}}, {\"id\": \"active_subcontract_agreements\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Subcontract Agreements\", \"col\": 3}}, {\"id\": \"daily_report_profit\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Daily Report Profit\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Live Lists</b></span>\", \"col\": 12}}, {\"id\": \"active_projects\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Active Projects\", \"col\": 4}}, {\"id\": \"recent_bid_followups\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Bid Followups\", \"col\": 4}}, {\"id\": \"this_week_action_plans\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"This Week Action Plans\", \"col\": 4}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"module_workflows\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Module Workflows</b></span>\", \"col\": 12}}, {\"id\": \"bid_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Bid Process Flow\", \"col\": 6}}, {\"id\": \"contract_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Contract Process Flow\", \"col\": 6}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"monitoring_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Monitoring Process Flow\", \"col\": 12}}, {\"id\": \"s5\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_access\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Access</b></span>\", \"col\": 12}}, {\"id\": \"bid_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Module\", \"col\": 3}}, {\"id\": \"contract_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Contract Module\", \"col\": 3}}, {\"id\": \"monitoring_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Monitoring Module\", \"col\": 3}}, {\"id\": \"project\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Project\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"dashboards\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Dashboards</b></span>\", \"col\": 12}}, {\"id\": \"construction_management_dashbo\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Management Dashboard\", \"col\": 3}}, {\"id\": \"bid_dashboard\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Dashboard\", \"col\": 3}}, {\"id\": \"contract_administration_dashbo\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Contract Administration Dashboard\", \"col\": 3}}, {\"id\": \"monitoring_and_evaluation_dash\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Monitoring and Evaluation Dashboard\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"masters\", \"type\": \"card\", \"data\": {\"card_name\": \"Masters\", \"col\": 4}}, {\"id\": \"projects_&_tasks\", \"type\": \"card\", \"data\": {\"card_name\": \"Projects & Tasks\", \"col\": 4}}, {\"id\": \"erpnext_links\", \"type\": \"card\", \"data\": {\"card_name\": \"ERPNext Links\", \"col\": 4}}]",
+ "content": "[{\"id\": \"construction_managem\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h3\\\"\\u003e\\u003cb\\u003eConstruction Management\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"construction_home_guide\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Construction Home Guide\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"key_metrics\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eKey Metrics\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"construction_projects\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Construction Projects\", \"col\": 4}}, {\"id\": \"weekly_plans\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Weekly Plans\", \"col\": 4}}, {\"id\": \"submitted_daily_reports\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Submitted Daily Reports\", \"col\": 4}}, {\"id\": \"executed_amount\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Executed Amount\", \"col\": 4}}, {\"id\": \"certified_work\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Certified Work\", \"col\": 4}}, {\"id\": \"active_subcontract_agreements\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Subcontract Agreements\", \"col\": 4}}, {\"id\": \"s1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"planning_process_flow\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Planning Process Flow\", \"col\": 12}}, {\"id\": \"s2\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"quick_access\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eQuick Access\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"boq_(task_tree)\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"BOQ (Task Tree)\", \"col\": 3}}, {\"id\": \"master_plan\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Master Plan\", \"col\": 3}}, {\"id\": \"weekly_plan\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Weekly Plan\", \"col\": 3}}, {\"id\": \"daily_monitoring\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Daily Monitoring\", \"col\": 3}}, {\"id\": \"interim_payment_certificate\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Interim Payment Certificate\", \"col\": 3}}, {\"id\": \"weekly_plan_vs_actual\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Weekly Plan vs Actual\", \"col\": 3}}, {\"id\": \"work_operation\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Work Operation\", \"col\": 3}}, {\"id\": \"cost_break_down\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cost Break Down\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"live_lists\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eLive Lists\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"weekly_plans\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Weekly Plans\", \"col\": 4}}, {\"id\": \"recent_daily_reports\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Recent Daily Reports\", \"col\": 4}}, {\"id\": \"payment_certificates\", \"type\": \"quick_list\", \"data\": {\"quick_list_name\": \"Payment Certificates\", \"col\": 4}}, {\"id\": \"s4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"executed_amount_by_project\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Executed Amount by Project\", \"col\": 6}}, {\"id\": \"certified_work_by_project\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Certified Work by Project\", \"col\": 6}}, {\"id\": \"s5\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"boq_&_estimating\", \"type\": \"card\", \"data\": {\"card_name\": \"BOQ & Estimating\", \"col\": 4}}, {\"id\": \"planning\", \"type\": \"card\", \"data\": {\"card_name\": \"Planning\", \"col\": 4}}, {\"id\": \"site_monitoring\", \"type\": \"card\", \"data\": {\"card_name\": \"Site Monitoring\", \"col\": 4}}, {\"id\": \"payment\", \"type\": \"card\", \"data\": {\"card_name\": \"Payment\", \"col\": 4}}, {\"id\": \"resource_masters\", \"type\": \"card\", \"data\": {\"card_name\": \"Resource Masters\", \"col\": 4}}, {\"id\": \"parties\", \"type\": \"card\", \"data\": {\"card_name\": \"Parties\", \"col\": 4}}, {\"id\": \"erpnext_links\", \"type\": \"card\", \"data\": {\"card_name\": \"ERPNext Links\", \"col\": 4}}, {\"id\": \"s6\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"other_modules\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eOther Modules\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"bid_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bid Module\", \"col\": 3}}, {\"id\": \"contract_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Contract Module\", \"col\": 3}}, {\"id\": \"monitoring_module\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Monitoring Module\", \"col\": 3}}, {\"id\": \"construction_management_dashbo\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Construction Management Dashboard\", \"col\": 3}}]",
  "creation": "2026-05-24 22:31:31.885903",
  "custom_blocks": [
   {
@@ -13,16 +17,8 @@
    "label": "Construction Home Guide"
   },
   {
-   "custom_block_name": "Bid Process Flow",
-   "label": "Bid Process Flow"
-  },
-  {
-   "custom_block_name": "Contract Process Flow",
-   "label": "Contract Process Flow"
-  },
-  {
-   "custom_block_name": "Monitoring Process Flow",
-   "label": "Monitoring Process Flow"
+   "custom_block_name": "Planning Process Flow",
+   "label": "Planning Process Flow"
   }
  ],
  "docstatus": 0,
@@ -38,46 +34,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Masters",
-   "link_count": 0,
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Card Break"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Consultant",
-   "link_count": 0,
-   "link_to": "Consultant",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Contractor Category",
-   "link_count": 0,
-   "link_to": "Contractor Category",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Subcontractor",
-   "link_count": 0,
-   "link_to": "Subcontractor",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Projects & Tasks",
+   "label": "BOQ & Estimating",
    "link_count": 0,
    "link_type": "DocType",
    "onboard": 0,
@@ -106,9 +63,324 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "Cost Break Down",
+   "link_count": 0,
+   "link_to": "Cost Break Down",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Work Operation",
+   "link_count": 0,
+   "link_to": "Work Operation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Task Master",
+   "link_count": 0,
+   "link_to": "Task Master",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Planning",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Master Plan",
+   "link_count": 0,
+   "link_to": "Master Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Operational Plan",
+   "link_count": 0,
+   "link_to": "Operational Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Monthly Plan",
+   "link_count": 0,
+   "link_to": "Monthly Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Weekly Plan",
+   "link_count": 0,
+   "link_to": "Weekly Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Budget Year",
+   "link_count": 0,
+   "link_to": "Budget Year",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Project Calendar",
+   "link_count": 0,
+   "link_to": "Project Calendar",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Site Monitoring",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Daily Monitoring",
+   "link_count": 0,
+   "link_to": "Daily Monitoring",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Weekly Plan vs Actual",
+   "link_count": 0,
+   "link_to": "Weekly Plan vs Actual",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payment",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Interim Payment Certificate",
+   "link_count": 0,
+   "link_to": "Interim Payment Certificate",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Price Escalation Claim",
+   "link_count": 0,
+   "link_to": "Price Escalation Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Project Variation",
+   "link_count": 0,
+   "link_to": "Project Variation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Resource Masters",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Machinery",
+   "link_count": 0,
+   "link_to": "Machinery",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Machine Type",
+   "link_count": 0,
+   "link_to": "Machine Type",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Machinery Id",
+   "link_count": 0,
+   "link_to": "Machinery Id",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Type of model",
+   "link_count": 0,
+   "link_to": "Type of model",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Manpower",
+   "link_count": 0,
+   "link_to": "Manpower",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Labour Index",
+   "link_count": 0,
+   "link_to": "Labour Index",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Material",
+   "link_count": 0,
+   "link_to": "Material",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Standard Output",
+   "link_count": 0,
+   "link_to": "Standard Output",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Effective Productivity",
+   "link_count": 0,
+   "link_to": "Effective Productivity",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Production Cost",
+   "link_count": 0,
+   "link_to": "Production Cost",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Parties",
+   "link_count": 0,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Customer",
    "link_count": 0,
    "link_to": "Customer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Consultant",
+   "link_count": 0,
+   "link_to": "Consultant",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Subcontractor",
+   "link_count": 0,
+   "link_to": "Subcontractor",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Contractor Category",
+   "link_count": 0,
+   "link_to": "Contractor Category",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -151,9 +423,19 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Daily Cost Report",
+   "link_count": 0,
+   "link_to": "Daily Cost Report",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-07-27 11:37:37.033675",
+ "modified": "2026-12-13 18:06:13.286007",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Construction Management",
@@ -163,16 +445,24 @@
    "number_card_name": "Construction Projects"
   },
   {
-   "label": "Purchased Bids",
-   "number_card_name": "Purchased Bids"
+   "label": "Weekly Plans",
+   "number_card_name": "Weekly Plans"
+  },
+  {
+   "label": "Submitted Daily Reports",
+   "number_card_name": "Submitted Daily Reports"
+  },
+  {
+   "label": "Executed Amount",
+   "number_card_name": "Executed Amount"
+  },
+  {
+   "label": "Certified Work",
+   "number_card_name": "Certified Work"
   },
   {
    "label": "Active Subcontract Agreements",
    "number_card_name": "Active Subcontract Agreements"
-  },
-  {
-   "label": "Daily Report Profit",
-   "number_card_name": "Daily Report Profit"
   }
  ],
  "owner": "Administrator",
@@ -180,19 +470,19 @@
  "public": 1,
  "quick_lists": [
   {
-   "document_type": "Project",
-   "label": "Active Projects",
-   "quick_list_filter": "{\"status\": [\"=\", \"Open\"]}"
+   "document_type": "Weekly Plan",
+   "label": "Weekly Plans",
+   "quick_list_filter": "{\"docstatus\": [\"<\", 2]}"
   },
   {
-   "document_type": "Bid Followup",
-   "label": "Recent Bid Followups",
-   "quick_list_filter": "{\"modified\": [\"Timespan\", \"last month\"], \"docstatus\": [\"!=\", 2]}"
+   "document_type": "Daily Monitoring",
+   "label": "Recent Daily Reports",
+   "quick_list_filter": "{\"docstatus\": [\"<\", 2]}"
   },
   {
-   "document_type": "Weekly Action Plan",
-   "label": "This Week Action Plans",
-   "quick_list_filter": "{\"from_date\": [\"Timespan\", \"this week\"], \"docstatus\": [\"<\", 2]}"
+   "document_type": "Interim Payment Certificate",
+   "label": "Payment Certificates",
+   "quick_list_filter": "{\"docstatus\": [\"<\", 2]}"
   }
  ],
  "roles": [
@@ -206,12 +496,55 @@
    "role": "System Manager"
   }
  ],
- "sequence_id": 17.0,
+ "sequence_id": 10.0,
  "shortcuts": [
   {
+   "doc_view": "Tree",
+   "label": "BOQ (Task Tree)",
+   "link_to": "Task",
+   "type": "DocType"
+  },
+  {
    "doc_view": "",
-   "label": "Project",
-   "link_to": "Project",
+   "label": "Master Plan",
+   "link_to": "Master Plan",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "",
+   "label": "Weekly Plan",
+   "link_to": "Weekly Plan",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "",
+   "label": "Daily Monitoring",
+   "link_to": "Daily Monitoring",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "",
+   "label": "Interim Payment Certificate",
+   "link_to": "Interim Payment Certificate",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "",
+   "label": "Weekly Plan vs Actual",
+   "link_to": "Weekly Plan vs Actual",
+   "report_ref_doctype": "Weekly Plan",
+   "type": "Report"
+  },
+  {
+   "doc_view": "",
+   "label": "Work Operation",
+   "link_to": "Work Operation",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "",
+   "label": "Cost Break Down",
+   "link_to": "Cost Break Down",
    "type": "DocType"
   },
   {
@@ -237,25 +570,9 @@
    "label": "Construction Management Dashboard",
    "link_to": "Construction Management",
    "type": "Dashboard"
-  },
-  {
-   "doc_view": "",
-   "label": "Bid Dashboard",
-   "link_to": "Bid",
-   "type": "Dashboard"
-  },
-  {
-   "doc_view": "",
-   "label": "Contract Administration Dashboard",
-   "link_to": "Contract Administration",
-   "type": "Dashboard"
-  },
-  {
-   "doc_view": "",
-   "label": "Monitoring and Evaluation Dashboard",
-   "link_to": "Monitoring and Evaluation",
-   "type": "Dashboard"
   }
  ],
- "title": "Construction Management"
+ "standard": 1,
+ "title": "Construction Management",
+ "type": "Workspace"
 }

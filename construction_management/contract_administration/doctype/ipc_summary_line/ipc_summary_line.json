@@ -1,0 +1,87 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "code",
+  "description",
+  "line_type",
+  "previous_amount",
+  "this_amount",
+  "to_date_amount",
+  "currency"
+ ],
+ "fields": [
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Ref",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "label": "Description",
+   "in_list_view": 1,
+   "columns": 3,
+   "read_only": 1
+  },
+  {
+   "fieldname": "line_type",
+   "fieldtype": "Select",
+   "label": "Type",
+   "options": "Addition\nDeduction\nSubtotal\nNet",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_amount",
+   "fieldtype": "Currency",
+   "label": "Previous",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "this_amount",
+   "fieldtype": "Currency",
+   "label": "This Period",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date_amount",
+   "fieldtype": "Currency",
+   "label": "To Date",
+   "in_list_view": 1,
+   "columns": 2,
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "hidden": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Contract Administration",
+ "name": "IPC Summary Line",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

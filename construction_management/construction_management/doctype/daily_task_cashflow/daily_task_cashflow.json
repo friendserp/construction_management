@@ -115,12 +115,14 @@
   {
    "fieldname": "start_date",
    "fieldtype": "Date",
-   "label": "start_date"
+   "label": "start_date",
+   "hidden": 1
   },
   {
    "fieldname": "end_date",
    "fieldtype": "Date",
-   "label": "End date"
+   "label": "End date",
+   "hidden": 1
   }
  ],
  "grid_page_length": 50,

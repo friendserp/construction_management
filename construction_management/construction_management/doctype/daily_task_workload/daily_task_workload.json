@@ -117,15 +117,15 @@
    "columns": 1,
    "fieldname": "start_date",
    "fieldtype": "Date",
-   "in_list_view": 1,
-   "label": "Start Date"
+   "label": "Start Date",
+   "hidden": 1
   },
   {
    "columns": 1,
    "fieldname": "end_date",
    "fieldtype": "Date",
-   "in_list_view": 1,
-   "label": "End Date"
+   "label": "End Date",
+   "hidden": 1
   },
   {
    "fieldname": "rate",
