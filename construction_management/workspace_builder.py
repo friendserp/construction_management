@@ -337,7 +337,7 @@ def _contract_administration_workspace():
 	cards = [
 		"Certified Work",
 		"Active Subcontract Agreements",
-		"Payment Certificates",
+		"Subcontract Payment Certificates",
 		"Open Weekly Followups",
 	]
 	return {
@@ -386,7 +386,7 @@ def _contract_administration_workspace():
 				_header("Contract Administration"),
 				_number_card("Certified Work", 3),
 				_number_card("Active Subcontract Agreements", 3),
-				_number_card("Payment Certificates", 3),
+				_number_card("Subcontract Payment Certificates", 3),
 				_number_card("Open Weekly Followups", 3),
 				_spacer("s0"),
 				_header("Quick Actions", level=4),

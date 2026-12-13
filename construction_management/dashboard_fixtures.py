@@ -71,6 +71,7 @@ def cleanup_legacy_assets():
 				"Actual Cost",
 				"Actual Profit",
 				"Active Agreements",
+				"Payment Certificates",
 			),
 		),
 	):
@@ -162,7 +163,7 @@ def create_number_cards():
 			"color": "#2490ef",
 		},
 		{
-			"name": "Payment Certificates",
+			"name": "Subcontract Payment Certificates",
 			"label": "Subcontract Payment Certificates",
 			"type": "Document Type",
 			"document_type": "Subcontract Payment Certificate",
@@ -549,7 +550,7 @@ def create_dashboards():
 				{"card": "Certified Work"},
 				{"card": "Active Subcontract Agreements"},
 				{"card": "Submitted BOQs"},
-				{"card": "Payment Certificates"},
+				{"card": "Subcontract Payment Certificates"},
 			],
 			"charts": [
 				{"chart": "Certified Work by Project", "width": "Half"},
@@ -617,6 +618,9 @@ def export_workspaces():
 
 def _upsert_number_card(card):
 	name = card["name"]
+	if name != card.get("label"):
+		# A new Number Card is named after its label, so a different name would break the links.
+		frappe.throw(_("Number Card {0}: name and label must be the same.").format(name))
 	if frappe.db.exists("Number Card", name):
 		doc = frappe.get_doc("Number Card", name)
 		for key, value in card.items():

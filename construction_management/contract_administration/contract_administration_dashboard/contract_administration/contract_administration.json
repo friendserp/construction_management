@@ -10,7 +10,7 @@
    "card": "Submitted BOQs"
   },
   {
-   "card": "Payment Certificates"
+   "card": "Subcontract Payment Certificates"
   }
  ],
  "charts": [
@@ -30,7 +30,7 @@
  "idx": 0,
  "is_default": 0,
  "is_standard": 1,
- "modified": "2026-12-13 18:06:13.058910",
+ "modified": "2026-12-14 00:00:09.535006",
  "modified_by": "Administrator",
  "module": "Contract Administration",
  "name": "Contract Administration",
