@@ -610,6 +610,13 @@ function set_task_link_queries(frm) {
 			.forEach((df) => {
 				frm.set_query(df.fieldname, table_df.fieldname, () => {
 					if (!frm.doc.project) return {};
+					if (table_df.fieldname === "daily_machinery_evaluation") {
+						// Machines may work on any open pay item of the project, planned or not,
+						// structures included.
+						return {
+							filters: { project: frm.doc.project, is_group: 0, status: ["!=", "Cancelled"] },
+						};
+					}
 					const group = table_df.fieldname === "daily_structure_income" ? "structure" : "other";
 					return task_filter(frm_task_options(frm, group));
 				});
@@ -1493,6 +1500,15 @@ function fetch_machinery_evaluation_task_values(frm, cdt, cdn) {
 				return;
 			}
 			row.activity = task.subject || task_id;
+			if (cdt === "Daily Monitoring Machinery Evaluation") {
+				// Unit, price share, operation and standard output belong to the pay item: do not
+				// carry them over when a (planned) row is switched to another task. The operation
+				// of the new task is picked by machine type on save.
+				if (row.operation || row.unit || flt(row.price_share)) row.standard_output = 0;
+				row.operation = null;
+				row.unit = null;
+				row.price_share = null;
+			}
 			row.unit = value_or(row.unit, task.custom_unit);
 			row.price_share = value_or(row.price_share, task.custom_unit_rate);
 			refresh_child_row(frm, cdt, cdn);

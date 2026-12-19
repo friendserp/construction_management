@@ -21,6 +21,9 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	executed_equivalent_qty,
 	_merge_cost_rows,
 	_build_sub_income_from_sub_work_evaluation,
+	_double_counted_tasks,
+	_project_row,
+	get_project_defaults,
 	_calculate_equipment_row,
 	_calculate_fuel_row,
 	_calculate_machinery_evaluation_row,
@@ -555,6 +558,55 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertIn("TASK-2026-00536", structure)
 		self.assertIn("TASK-2026-00519", other)
 		self.assertNotIn("TASK-2026-00536", other)
+
+	def test_unplanned_structure_task_in_work_evaluation(self):
+		"""Any pay item of the project can be evaluated, also one outside the plan."""
+		task = frappe.db.get_value(
+			"Task", "TASK-2026-00536", ["custom_unit_rate", "custom_contract_qty"], as_dict=True
+		)
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.project = "Furi Hanna Road"
+		doc.report_date = "2031-01-06"
+		doc.append("daily_progress", {"task": "TASK-2026-00519", "planned_qty": 5})
+		doc.append(
+			"daily_machinery_evaluation",
+			{
+				"machinery": "Excavator",
+				"oid": "Operational",
+				"task": "TASK-2026-00536",
+				"start_time": "07:00:00",
+				"end_time": "11:00:00",
+				"actual_qty": 12,
+				"price_share": task.custom_unit_rate,
+			},
+		)
+		with patch(f"{_calculate_source_rows.__module__}.task_operations", return_value={}):
+			doc.run_method("validate")
+		row = next(r for r in doc.daily_progress if r.task == "TASK-2026-00536")
+		self.assertEqual((row.executed_qty, flt(row.planned_qty)), (12, 0))
+		self.assertEqual(row.executed_amount, flt(12 * task.custom_unit_rate, 2))
+		self.assertEqual(next(r.planned_qty for r in doc.daily_progress if r.task == "TASK-2026-00519"), 5)
+
+	def test_double_counted_tasks(self):
+		doc = frappe._dict(
+			daily_machinery_evaluation=[frappe._dict(task="A", actual_qty=3), frappe._dict(task="B", actual_qty=0)],
+			daily_structure_income=[
+				frappe._dict(task="A", executed_qty=3),
+				frappe._dict(task="B", executed_qty=2),
+				frappe._dict(task="C", executed_qty=1),
+			],
+		)
+		self.assertEqual(_double_counted_tasks(doc), ["A"])
+
+	def test_project_row_skips_missing_fields(self):
+		# Weekly Plan has no `monthly_plan`; a server without the stale column must not get a SQL error.
+		project = frappe.db.get_value("Weekly Plan", {}, "project") or "_No Project"
+		row = _project_row("Weekly Plan", project, ["name", "monthly_plan", "no_such_column_xyz"])
+		self.assertNotIn("monthly_plan", row)
+		self.assertNotIn("no_such_column_xyz", row)
+		self.assertEqual(_project_row("No Such Doctype XYZ", project, ["name"]), {})
+		if frappe.db.exists("Project", project):
+			self.assertIsInstance(get_project_defaults(project), dict)
 
 	def test_machinery_evaluation_row(self):
 		row = frappe._dict(

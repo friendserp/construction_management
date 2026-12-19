@@ -187,7 +187,7 @@ Quirks:
 
 - There is **no `monthly_plan` link field** and no `weekly_off` field. The code falls back to Sunday through `getattr`.
 - The JS registers handlers on a doctype "Weekly Plan Holiday", but the table is `Holidayss`, so those handlers never fire.
-- `daily_monitoring.get_project_defaults` queries `Weekly Plan.monthly_plan`, which only works if a stale DB column exists.
+- `daily_monitoring.get_project_defaults` reads plan rows through `_project_row`, which asks only for fields the doctype has (dev's DB has a stale `Weekly Plan.monthly_plan` column; servers don't) and returns an empty row for a missing doctype.
 
 ### Daily Monitoring (`construction_management/doctype/daily_monitoring`, ~2.4k py / ~3.4k js / 850-line test)
 
@@ -209,6 +209,7 @@ Daily Cost Report (HR) ──► Manpower;  Stock Entry (Material Issue) ──�
 
 - **Work Evaluation** (typed): one row per machine and time slot, with machinery, plate, task, operation, stations, start/end time, OID status (Operational/Idle/Down/Mobilization) plus reason, planned hour, actual qty, standard output and price share. The code computes hours, availability, utilization, expected qty and efficiency.
   - **Work Operation** (`construction_management/doctype/work_operation`) is one document per pay item (named after the Task). Its **Operations** child table (`Work Operation Item`) splits the pay item into operations (e.g. backfill = Production + Loading + Hauling + Placing), each with a `price_share`, a `standard_output`, the usual `machinery` and a "support" tick (share 0, e.g. roller behind the grader). The shares add up to the unit rate (`validate` throws above it; the form shows the total and what is still to assign), as in the field Excel's operation table. "Get Operations from CBD" fills the table from the CBD machinery lines. Work Evaluation and Weekly Plan machine rows link the **child row** (`operation` → `Work Operation Item`) through the custom `operation_query`; an operation in use cannot be removed from the table.
+  - The task picker offers **every open pay item of the project**, planned or not, structures included; an unplanned task gets its own Physical Progress row with no planned qty. Switching a row's task resets unit, price share, operation and standard output. A task with quantities in both Work Evaluation and Structure Income counts its revenue twice: `validate` warns (`_double_counted_tasks`).
   - Each machine records only **its own** output on its operation. A row on a pay item that has operations must name one (picked automatically by machine type, else `validate` throws); the operation sets `price_share` and the default `standard_output`. Pay items without operations use the whole unit rate.
   - A task's executed qty = Σ (actual qty × price share) ÷ unit rate (`executed_equivalent_qty`, mirrored in the JS). Without operations that is the plain sum of machine qty.
 - **Physical Progress**: `executed_qty` comes from Work Evaluation and `planned_qty` from the seed. Type it in only for tasks that no machine covers.

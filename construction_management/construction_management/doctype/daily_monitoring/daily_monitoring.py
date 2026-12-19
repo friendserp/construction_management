@@ -72,6 +72,7 @@ class DailyMonitoring(Document):
 		_validate_task_links(self)
 		_validate_task_groups(self)
 		_run_calculations(self)
+		_warn_double_counted_tasks(self)
 
 	def before_submit(self):
 		self._set_day_of_week()
@@ -263,6 +264,34 @@ def _validate_task_groups(doc):
 			)
 	if invalid:
 		frappe.throw("<br>".join(invalid))
+
+
+def _double_counted_tasks(doc):
+	"""Tasks with an executed qty in both Work Evaluation and Structure Income: Detail Revenue
+	adds Physical Progress and Structure Income, so their revenue counts twice."""
+	evaluated = {
+		row.get("task") for row in doc.get("daily_machinery_evaluation") or [] if flt(row.get("actual_qty"))
+	}
+	return sorted(
+		{
+			row.get("task")
+			for row in doc.get("daily_structure_income") or []
+			if row.get("task") in evaluated and flt(row.get("executed_qty"))
+		}
+	)
+
+
+def _warn_double_counted_tasks(doc):
+	tasks = _double_counted_tasks(doc)
+	if tasks:
+		frappe.msgprint(
+			_(
+				"These tasks have quantities in both Work Evaluation and Structure Income, so their "
+				"revenue is counted twice. Keep each one in only one table: {0}"
+			).format(", ".join(tasks)),
+			title=_("Revenue counted twice"),
+			indicator="orange",
+		)
 
 
 def _pct(numerator, denominator):
@@ -2293,6 +2322,16 @@ def _covers_date(row, report_date):
 
 
 def _project_row(doctype, project, fields):
+	"""Latest row of `doctype` for the project, reading only the fields the doctype really has.
+
+	Sites differ (e.g. Weekly Plan has no `monthly_plan`; Contract Time Detail comes from another app),
+	so a missing doctype or column gives an empty row instead of a SQL error."""
+	if not frappe.db.exists("DocType", doctype):
+		return frappe._dict()
+	meta = frappe.get_meta(doctype)
+	fields = [f for f in fields if f == "name" or meta.has_field(f)]
+	if not meta.has_field("project"):
+		return frappe._dict()
 	rows = frappe.get_all(
 		doctype,
 		filters={"project": project},
@@ -2327,12 +2366,17 @@ def get_project_defaults(project=None):
 	)
 	_set_project_value(values, "contract_amount", contract_time.get("contract_amount"))
 
-	variations = frappe.get_all(
-		"Project Variation",
-		filters={"project": project},
-		fields=["client", "total_variation_amount"],
-		ignore_permissions=True,
-	)
+	variations = []
+	if frappe.db.exists("DocType", "Project Variation"):
+		variation_meta = frappe.get_meta("Project Variation")
+		variation_fields = [f for f in ("client", "total_variation_amount") if variation_meta.has_field(f)]
+		if variation_meta.has_field("project") and variation_fields:
+			variations = frappe.get_all(
+				"Project Variation",
+				filters={"project": project},
+				fields=variation_fields,
+				ignore_permissions=True,
+			)
 	variation_amount = flt(sum(flt(row.get("total_variation_amount")) for row in variations), 2)
 	_set_project_value(values, "variation_amount", variation_amount)
 	for variation in variations:
