@@ -24,6 +24,7 @@ from frappe.utils import cint, flt
 
 ROUNDING = 0.01
 ITEM = "Work Operation Item"
+OPERATION_READERS = ("Work Operation", "Daily Monitoring", "Weekly Plan")
 ITEM_FIELDS = [
 	"name",
 	"parent",
@@ -185,7 +186,10 @@ def operation_query(doctype, txt, searchfield, start, page_len, filters):
 @frappe.whitelist()
 def get_operation(name):
 	"""Operation row values for the forms (pay item, price share, standard output)."""
-	frappe.has_permission("Work Operation", "read", throw=True)
+	# The operation is picked on Daily Monitoring and Weekly Plan rows: users of those forms may
+	# read it without a role on Work Operation itself.
+	if not any(frappe.has_permission(dt, "read") for dt in OPERATION_READERS):
+		frappe.throw(_("Not permitted to read Work Operation"), frappe.PermissionError)
 	row = get_operation_row(name)
 	return row or {}
 

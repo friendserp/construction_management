@@ -163,7 +163,6 @@
    "label": "Actual Qty"
   },
   {
-   "fetch_from": "operation.price_share",
    "fieldname": "price_share",
    "fieldtype": "Currency",
    "in_list_view": 1,
@@ -173,9 +172,7 @@
    "fieldname": "standard_output",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Standard Output",
-   "fetch_from": "operation.standard_output",
-   "fetch_if_empty": 1
+   "label": "Standard Output"
   },
   {
    "fieldname": "expected_qty",
