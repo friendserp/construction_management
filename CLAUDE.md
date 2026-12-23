@@ -37,7 +37,11 @@ construction_management/
   hooks.py                 doc_events, doctype_js, tree js, fixtures, install/migrate hooks
   task_hooks.py            Task before_insert (copy from template task), Timesheet submit/cancel → Task to-date qty/amount,
                            update_project_tasks_from_template (whitelisted)
-  task_tree.py + public/js/task_tree.js   Task tree view shown as a BOQ (pay item, UOM, qty, rate, linked CBD unit cost)
+  task_tree.py + public/js/task_tree.js   Task tree view shown as a BOQ (pay item, UOM, qty, rate, linked CBD unit cost,
+                           group totals, project total on the root row; a pay item's Work Operations open as purple
+                           child rows `WOP::<row>`, display only, never in a total); BOQTask (Task override):
+                           amount = qty x rate, delete without loops. Task Subject is Small Text (property setters
+                           in fixtures + `ensure_task_subject_text` after_migrate, which alters the column)
   dashboard_fixtures.py    after_migrate: rebuilds number cards, charts, dashboards and workspaces (via workspace_builder.py)
   workspace_builder.py     code-defined workspaces (one per module)
   permissions.py, install/ role permissions for Projects User/Manager on all app modules

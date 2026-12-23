@@ -97,6 +97,7 @@ after_install = "construction_management.install.setup_workspaces.execute"
 
 after_migrate = [
 	"construction_management.dashboard_fixtures.setup_all",
+	"construction_management.task_tree.ensure_task_subject_text",
 ]
 
 # Uninstallation
@@ -179,6 +180,9 @@ doc_events = {
 # -------
 
 # before_tests = "construction_management.install.before_tests"
+
+# BOQ amount, and a Task delete that does not go in circles (see task_tree.py).
+override_doctype_class = {"Task": "construction_management.task_tree.BOQTask"}
 
 # Extend DocType Class
 # ------------------------------
