@@ -450,64 +450,6 @@ frappe.provide("frappe.treeview_settings");
 
 	settings.on_get_node = watch_tree;
 
-	// ── Frappe 15: a "⋯" menu on each row instead of the button bar under the clicked row ──
-	// (Frappe 16+ has row actions of its own and no node.$toolbar, so this does nothing there.)
-	function menu_items(tree, node) {
-		const items = Object.values(tree.toolbar || {}).filter(
-			(item) => item && item.label && (!item.condition || item.condition(node))
-		);
-		const is_danger = (item) => item.danger || item.label === __("Delete");
-		return items.filter((item) => !is_danger(item)).concat(items.filter(is_danger));
-	}
-
-	function open_row_menu(tree, node, $button) {
-		const $menu = $button.siblings(".dropdown-menu").empty();
-		const items = menu_items(tree, node);
-		if (!items.length) {
-			$menu.append(`<span class="dropdown-item disabled">${__("No actions")}</span>`);
-		}
-		items.forEach((item, index) => {
-			const danger = item.danger || item.label === __("Delete");
-			if (danger && index) $menu.append('<div class="dropdown-divider"></div>');
-			const label = item.get_label ? item.get_label() : item.label;
-			const icon = item.icon ? frappe.utils.icon(item.icon, "sm") : "";
-			$(`<a class="dropdown-item${danger ? " text-danger" : ""}" href="#">${icon}<span>${esc(label)}</span></a>`)
-				.on("click", (event) => {
-					event.preventDefault();
-					event.stopPropagation();
-					$button.dropdown("hide");
-					// Frappe's own buttons (Add Child, Rename ...) act on the selected node
-					tree.set_selected_node && tree.set_selected_node(node);
-					tree.select_link && tree.select_link(node);
-					item.click(node);
-				})
-				.appendTo($menu);
-		});
-		$button.dropdown("toggle");
-	}
-
-	settings.onrender = function (node) {
-		const tree = this; // frappe.ui.Tree calls on_render as its own method
-		if (!node || !node.$toolbar || !node.$tree_link || node.$tree_link.find(".boq-row-menu").length) return;
-		node.$toolbar.remove();
-		node.$toolbar = $(); // the tree still "shows" it on click: now an empty set
-		const $wrap = $(`
-			<span class="boq-row-menu dropdown">
-				<button type="button" class="btn btn-xs boq-dots" title="${__("Actions")}" aria-label="${__("Actions")}">
-					${frappe.utils.icon("dot-horizontal", "sm")}
-				</button>
-				<div class="dropdown-menu dropdown-menu-right"></div>
-			</span>
-		`).appendTo(node.$tree_link);
-		const $button = $wrap.find(".boq-dots");
-		$button.on("click", (event) => {
-			event.preventDefault();
-			event.stopPropagation(); // keep the row from opening or closing
-			open_row_menu(tree, node, $button);
-		});
-		$wrap.on("click", (event) => event.stopPropagation());
-	};
-
 	// the Add Task dialog
 	settings.fields = [
 		boq_fields()[0],
@@ -608,31 +550,14 @@ frappe.provide("frappe.treeview_settings");
 			.boq-task-tree .tree .tree-link > .tree-actions {
 				position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
 			}
-			/* Frappe 15: "⋯" menu at the right of each row, shown on hover or when selected */
-			.boq-task-tree .tree .tree-node-toolbar { display: none !important; }
-			.boq-row-menu { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
-			.boq-row-menu .boq-dots {
-				opacity: 0; padding: 0 6px; height: 22px; line-height: 1; border-radius: 6px;
-				background: transparent; border: 1px solid transparent; color: var(--gray-600, #687178);
-				box-shadow: none;
+			/* Frappe 15: the buttons of the clicked row, as a small bar under it */
+			.boq-task-tree .tree .tree-node-toolbar {
+				display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px 28px; padding: 0;
 			}
-			.boq-task-tree .tree .tree-link:hover .boq-dots,
-			.boq-task-tree .tree .tree-link.selected .boq-dots,
-			.boq-row-menu.show .boq-dots { opacity: 1; }
-			.boq-row-menu .boq-dots:hover, .boq-row-menu.show .boq-dots {
-				background: var(--gray-100, #f3f3f3); border-color: var(--border-color, #e2e6e9);
+			.boq-task-tree .tree .tree-node-toolbar .btn {
+				outline: none; box-shadow: none; border: 1px solid var(--border-color, #e2e6e9);
+				border-radius: 6px !important; margin: 0 !important; font-size: 12px; padding: 2px 8px;
 			}
-			.boq-row-menu .dropdown-menu {
-				min-width: 190px; padding: 4px; font-size: 12.5px; border-radius: 8px;
-				box-shadow: var(--shadow-md, 0 4px 14px rgba(0, 0, 0, .12));
-			}
-			.boq-row-menu .dropdown-item {
-				display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px;
-				font-style: normal; font-weight: normal; color: var(--text-color, #1f272e);
-			}
-			.boq-row-menu .dropdown-item.text-danger { color: var(--red-600, #c53030); }
-			.boq-row-menu .dropdown-item .icon { width: 14px; height: 14px; flex: none; }
-			.boq-row-menu .dropdown-divider { margin: 4px 0; }
 
 			/* ── row layout ── */
 			.boq-tree-row {
