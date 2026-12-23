@@ -76,13 +76,12 @@ frappe.provide("frappe.treeview_settings");
 
 	function operation_label(data) {
 		const support = cint(data.is_support) ? ` <span class="boq-op-tag">${__("support")}</span>` : "";
-		const machine = data.machinery ? `<span class="boq-op-machine">${esc(data.machinery)}</span>` : "";
 		const pct = data.share_pct === null || data.share_pct === undefined ? "" : `${format_number(data.share_pct, null, 1)}%`;
 		const title = __("Operation of {0}: shown only, not added to the totals", [data.task]);
 		return `<span class="boq-tree-row boq-tree-op" title="${esc(title)}">
 			<span class="boq-main"><span class="boq-op-mark"></span><span class="boq-desc">${esc(
 				data.title
-			)}${support}${machine}</span></span>
+			)}${support}</span></span>
 			${cell("unit", esc(data.uom))}
 			${cell("qty", fmt_qty(data.qty))}
 			${cell("rate", data.unit_rate ? fmt_currency(data.unit_rate, data) : "", __("Price share"))}
@@ -527,11 +526,6 @@ frappe.provide("frappe.treeview_settings");
 				background: var(--purple-50, #f6f1fd); border-left: 3px solid var(--purple-400, #a67ee5);
 				border-radius: 4px; margin-left: -4px; padding-left: 4px;
 			}
-			.boq-op-machine {
-				margin-left: 6px; color: var(--purple-500, #8a5cd0); font-style: normal;
-				font-size: var(--text-xs, 11px);
-			}
-			.boq-op-machine::before { content: "· "; }
 			.boq-op-tag {
 				margin-left: 4px; padding: 0 5px; border-radius: 8px; font-style: normal;
 				font-size: var(--text-xs, 11px); background: var(--purple-100, #ece1fb);
