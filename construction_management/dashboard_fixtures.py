@@ -576,6 +576,10 @@ def create_dashboards():
 	for data in dashboards:
 		name = data["dashboard_name"]
 		if frappe.db.exists("Dashboard", name):
+			# Standard dashboards cannot be saved on production sites (non-developer mode);
+			# there they are synced from the exported JSON files instead.
+			if not frappe.conf.developer_mode:
+				continue
 			doc = frappe.get_doc("Dashboard", name)
 		else:
 			doc = frappe.new_doc("Dashboard")
@@ -588,7 +592,7 @@ def create_dashboards():
 		for row in data.get("charts", []):
 			doc.append("charts", row)
 		doc.module = data["module"]
-		doc.is_standard = 1
+		doc.is_standard = 1 if frappe.conf.developer_mode else 0
 		if doc.is_new():
 			doc.insert(ignore_permissions=True)
 		else:
