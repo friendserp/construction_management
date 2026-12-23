@@ -19,6 +19,9 @@ from erpnext.projects.doctype.task.task import Task
 BOQ_FIELDS = ("custom_pay_item_no", "custom_unit", "custom_contract_qty", "custom_unit_rate")
 OPERATION_PREFIX = "WOP::"
 
+# Qty, unit rate and amount keep up to 7 decimals (precision 7 on the custom fields).
+BOQ_PRECISION = 7
+
 
 class BOQTask(Task):
 	def validate(self):
@@ -34,7 +37,7 @@ class BOQTask(Task):
 			self.has_value_changed(f) for f in ("custom_contract_qty", "custom_unit_rate")
 		)
 		if changed:
-			self.custom_contract_amount = flt(qty * rate, self.precision("custom_contract_amount"))
+			self.custom_contract_amount = flt(qty * rate, BOQ_PRECISION)
 
 	def on_trash(self):
 		children = frappe.get_all("Task", filters={"parent_task": self.name}, pluck="name", limit=6)
@@ -192,8 +195,8 @@ def set_boq_line(
 		doc.subject = subject
 	doc.custom_pay_item_no = pay_item_no or None
 	doc.custom_unit = uom or None
-	doc.custom_contract_qty = flt(qty)
-	doc.custom_unit_rate = flt(rate)
+	doc.custom_contract_qty = flt(qty, BOQ_PRECISION)
+	doc.custom_unit_rate = flt(rate, BOQ_PRECISION)
 	doc.save()
 	return {"amount": doc.custom_contract_amount, "subject": doc.subject}
 
@@ -221,8 +224,8 @@ def add_boq_lines(data: str | list, parent: str, project: str | None = None):
 				"is_group": cint(row.get("is_group")),
 				"custom_pay_item_no": row.get("pay_item_no") or None,
 				"custom_unit": row.get("uom") or None,
-				"custom_contract_qty": flt(row.get("qty")),
-				"custom_unit_rate": flt(row.get("rate")),
+				"custom_contract_qty": flt(row.get("qty"), BOQ_PRECISION),
+				"custom_unit_rate": flt(row.get("rate"), BOQ_PRECISION),
 			}
 		)
 		doc.insert()

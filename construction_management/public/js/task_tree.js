@@ -36,13 +36,12 @@ frappe.provide("frappe.treeview_settings");
 		if (value === null || value === undefined || value === "") {
 			return "";
 		}
-		return format_currency(value, currency_of(data), decimals_of(value));
+		return format_currency(value, currency_of(data), decimals_of(value, 2));
 	}
 
-	// 2 decimals, or none when they would all be zero (1,080,000 rather than 1,080,000.00)
-	function decimals_of(value) {
-		return Math.abs(flt(value) - Math.round(flt(value))) < 0.005 ? 0 : 2;
-	}
+	// Only the decimals that are not zero, up to 7 (1,080,000 / 12.50 / 0.1234566)
+	const decimals_of = (value, min) => construction_management.boq.decimals(value, min);
+	const BOQ_NUMBER = { precision: 7, boq_decimals: 1 };
 
 	// how deep a node sits under the root: 0 = bill, 1 = section, ...
 	function depth_of(node) {
@@ -172,6 +171,7 @@ frappe.provide("frappe.treeview_settings");
 			{
 				fieldtype: "Float",
 				fieldname: "custom_contract_qty",
+				...BOQ_NUMBER,
 				label: __("Qty"),
 				depends_on: "eval:!doc.is_group",
 				onchange: update_amount,
@@ -187,6 +187,7 @@ frappe.provide("frappe.treeview_settings");
 			{
 				fieldtype: "Currency",
 				fieldname: "custom_unit_rate",
+				...BOQ_NUMBER,
 				label: __("Unit Rate"),
 				options: currency ? "currency" : undefined,
 				depends_on: "eval:!doc.is_group",
@@ -195,6 +196,7 @@ frappe.provide("frappe.treeview_settings");
 			{
 				fieldtype: "Currency",
 				fieldname: "custom_contract_amount",
+				...BOQ_NUMBER,
 				label: __("Amount"),
 				options: currency ? "currency" : undefined,
 				read_only: 1,
@@ -298,6 +300,7 @@ frappe.provide("frappe.treeview_settings");
 						{
 							fieldtype: "Float",
 							fieldname: "qty",
+							...BOQ_NUMBER,
 							label: __("Qty"),
 							in_list_view: 1,
 							columns: 1,
@@ -305,6 +308,7 @@ frappe.provide("frappe.treeview_settings");
 						{
 							fieldtype: "Currency",
 							fieldname: "rate",
+							...BOQ_NUMBER,
 							label: __("Unit Rate"),
 							in_list_view: 1,
 							columns: 2,

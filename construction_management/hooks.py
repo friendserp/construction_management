@@ -47,8 +47,11 @@ required_apps = ["erpnext"]
 # include js in doctype views
 # doctype_js: Project and Timesheet have no client scripts in this app (the files never existed).
 
+# boq_decimals.js: qty, unit rate and amount shown with up to 7 decimals, only those not zero
+doctype_js = {"Task": "public/js/boq_decimals.js"}
+doctype_list_js = {"Task": "public/js/boq_decimals.js"}
 doctype_tree_js = {
-	"Task": "public/js/task_tree.js"
+	"Task": ["public/js/boq_decimals.js", "public/js/task_tree.js"]
 }
 
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}

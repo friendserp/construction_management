@@ -5,6 +5,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import flt
 
 from construction_management import task_tree
 
@@ -143,6 +144,18 @@ class TestTaskTree(FrappeTestCase):
 		result = task_tree.set_boq_line(task.name, pay_item_no="3.02", uom="Nos", qty=5, rate=2500)
 		self.assertEqual(result["amount"], 12500)
 		self.assertEqual(frappe.db.get_value("Task", task.name, "custom_pay_item_no"), "3.02")
+
+	def test_qty_rate_and_amount_keep_seven_decimals(self):
+		bill = self.task("Bill 5", group=True)
+		line = self.line("Fine grading", bill.name, 0.1234566, 2.5)
+		line.reload()
+		self.assertEqual(flt(line.custom_contract_qty, 7), 0.1234566)
+		self.assertEqual(flt(line.custom_contract_amount, 7), 0.3086415)
+		total = task_tree.get_group_totals([bill.name])[bill.name]
+		self.assertEqual(flt(total, 7), 0.3086415)
+
+		result = task_tree.set_boq_line(line.name, qty=1, rate=0.1234566)
+		self.assertEqual(flt(result["amount"], 7), 0.1234566)
 
 	def test_operations_show_under_their_pay_item_and_stay_out_of_the_totals(self):
 		bill = self.task("Bill 4", group=True)
