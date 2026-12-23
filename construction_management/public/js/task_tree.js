@@ -36,14 +36,26 @@ frappe.provide("frappe.treeview_settings");
 		if (value === null || value === undefined || value === "") {
 			return "";
 		}
-		return format_currency(value, currency_of(data));
+		return format_currency(value, currency_of(data), decimals_of(value));
+	}
+
+	// 2 decimals, or none when they would all be zero (1,080,000 rather than 1,080,000.00)
+	function decimals_of(value) {
+		return Math.abs(flt(value) - Math.round(flt(value))) < 0.005 ? 0 : 2;
+	}
+
+	// how deep a node sits under the root: 0 = bill, 1 = section, ...
+	function depth_of(node) {
+		let depth = 0;
+		for (let up = node.parent_node; up && !up.is_root; up = up.parent_node) depth++;
+		return depth;
 	}
 
 	function fmt_qty(value) {
 		if (value === null || value === undefined || value === "") {
 			return "";
 		}
-		return format_number(value, null, 2);
+		return format_number(value, null, decimals_of(value));
 	}
 
 	function cell(key, html, title) {
@@ -51,8 +63,20 @@ frappe.provide("frappe.treeview_settings");
 		return `<span class="boq-cell boq-cell-${key}"${title_attr}>${html || ""}</span>`;
 	}
 
-	function main_cell(data, is_group) {
-		const pay = data.pay_item_no ? `<span class="boq-pay">${esc(data.pay_item_no)}</span>` : "";
+	// Every level is indented by INDENT px; the pay item column gives that back (it is INDENT px
+	// narrower per level), so descriptions start at the same place on every level and the number
+	// columns end at the same place, however long the pay item no or description is.
+	const INDENT = 18;
+	const PAY_WIDTH = 112;
+	const PAY_MIN = 28;
+
+	function pay_cell(text, depth) {
+		const width = Math.max(PAY_MIN, PAY_WIDTH - INDENT * Math.max(depth, 0));
+		return `<span class="boq-pay" style="width:${width}px;flex-basis:${width}px">${esc(text || "")}</span>`;
+	}
+
+	function main_cell(data, is_group, depth) {
+		const pay = pay_cell(data.pay_item_no, depth);
 		const title = esc(data.title || data.value);
 		return `<span class="boq-main" title="${esc(
 			(data.pay_item_no ? data.pay_item_no + "  " : "") + (data.title || data.value)
@@ -74,12 +98,12 @@ frappe.provide("frappe.treeview_settings");
 		</span>`;
 	}
 
-	function operation_label(data) {
+	function operation_label(data, depth) {
 		const support = cint(data.is_support) ? ` <span class="boq-op-tag">${__("support")}</span>` : "";
 		const pct = data.share_pct === null || data.share_pct === undefined ? "" : `${format_number(data.share_pct, null, 1)}%`;
 		const title = __("Operation of {0}: shown only, not added to the totals", [data.task]);
 		return `<span class="boq-tree-row boq-tree-op" title="${esc(title)}">
-			<span class="boq-main"><span class="boq-op-mark"></span><span class="boq-desc">${esc(
+			<span class="boq-main">${pay_cell("", depth)}<span class="boq-desc">${esc(
 				data.title
 			)}${support}</span></span>
 			${cell("unit", esc(data.uom))}
@@ -99,16 +123,19 @@ frappe.provide("frappe.treeview_settings");
 			return esc(__(node.label || node.title || ""));
 		}
 		if (cint(data.is_operation)) {
-			return operation_label(data);
+			return operation_label(data, depth_of(node));
 		}
 
 		if (cint(data.is_group)) {
-			return `<span class="boq-tree-row boq-tree-group">
-				${main_cell(data, true)}
+			const level = Math.min(depth_of(node), 2);
+			const empty = !flt(data.amount);
+			const amount = empty ? "—" : fmt_currency(data.amount, data);
+			return `<span class="boq-tree-row boq-tree-group boq-level-${level}${empty ? " boq-empty" : ""}">
+				${main_cell(data, true, depth_of(node))}
 				${cell("unit", "")}
 				${cell("qty", "")}
 				${cell("rate", "")}
-				${cell("amount", `<strong>${fmt_currency(data.amount || 0, data)}</strong>`)}
+				${cell("amount", amount, empty ? __("No pay items with an amount yet") : "")}
 				${cell("cbd", "")}
 			</span>`;
 		}
@@ -119,8 +146,8 @@ frappe.provide("frappe.treeview_settings");
 			  )}">${esc(data.cbd)}</span>`
 			: "";
 
-		return `<span class="boq-tree-row">
-			${main_cell(data, false)}
+		return `<span class="boq-tree-row boq-tree-item">
+			${main_cell(data, false, depth_of(node))}
 			${cell("unit", esc(data.uom))}
 			${cell("qty", fmt_qty(data.qty))}
 			${cell("rate", data.unit_rate ? fmt_currency(data.unit_rate, data) : "")}
@@ -475,6 +502,7 @@ frappe.provide("frappe.treeview_settings");
 			return;
 		}
 
+		// Works on Frappe 15 (folder icons, button bar under the clicked row) and 17 (row actions).
 		const css = `
 			.boq-task-tree .page-form,
 			.boq-task-tree .page-form .standard-filter-section {
@@ -482,76 +510,133 @@ frappe.provide("frappe.treeview_settings");
 			}
 			.boq-task-tree .page-form .standard-filter-section { flex: 0 1 auto; min-width: 0; }
 			.boq-task-tree .page-form .form-group.frappe-control {
-				flex: 0 0 180px; width: 180px; max-width: 180px; margin: 0; padding: 0;
+				flex: 0 0 220px; width: 220px; max-width: 220px; margin: 0; padding: 0;
 			}
-			/* a fixed spot for the hover buttons, so the columns never move */
-			.boq-task-tree .tree .tree-link { width: 100%; position: relative; }
+
+			/* ── table frame ── */
+			.boq-task-tree .tree, .boq-task-tree .boq-tree-header, .boq-task-tree .boq-tree-tools {
+				max-width: 1240px;
+			}
+			.boq-task-tree .tree { padding: 4px 8px 12px; font-size: 12px; }
+			.boq-task-tree .tree li { margin: 0; }
+			.boq-task-tree .tree ul.tree-children { margin: 0; padding-left: 18px; }
+			/* the same icon width on groups and pay items, so text starts at the same place */
+			.boq-task-tree .tree .tree-link > span:first-child { width: 16px; justify-content: center; }
+			.boq-task-tree .tree .tree-link {
+				display: flex; width: 100%; position: relative; align-items: flex-start;
+				min-height: 0; padding: 3px 6px; margin: 0; border-radius: 6px;
+				font-size: 12px; font-weight: normal; border-bottom: 1px solid transparent;
+			}
+			.boq-task-tree .tree .tree-link:hover { background: var(--gray-50, #f8f9fa); }
+			.boq-task-tree .tree .tree-link.selected,
+			.boq-task-tree .tree .tree-link.active {
+				background: var(--blue-50, #eef5fd); box-shadow: inset 2px 0 0 var(--blue-400, #5e9de0);
+			}
+			.boq-task-tree .tree a.tree-label,
+			.boq-task-tree .tree a.tree-label:hover,
+			.boq-task-tree .tree a.tree-label:focus {
+				text-decoration: none; color: inherit; margin-left: 6px;
+			}
+			.boq-task-tree .tree .tree-link > .tree-label {
+				flex: 1 1 0%; min-width: 0; overflow: hidden; white-space: normal; line-height: 1.4;
+			}
+			/* icons: small and lined up with the first text line */
+			.boq-task-tree .tree .tree-link > span:first-child,
+			.boq-task-tree .tree .tree-link > .node-parent {
+				flex: none; display: inline-flex; margin-top: 2px; color: var(--gray-500, #8d99a6);
+			}
+			.boq-task-tree .tree .tree-link .icon { width: 15px; height: 15px; }
+			.boq-task-tree .tree .tree-link .icon-xs { width: 12px; height: 12px; }
 			.boq-task-tree .tree .tree-link > .tree-actions {
 				position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
 			}
-			.boq-task-tree .tree .tree-link > .tree-label {
-				flex: 1 1 0%; min-width: 0; overflow: hidden; white-space: normal;
+			/* Frappe 15: the buttons of the clicked row, as a small bar under it */
+			.boq-task-tree .tree .tree-node-toolbar {
+				display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px 28px; padding: 0;
 			}
-			/* compact rows: a long description wraps instead of making the row wide */
-			.boq-task-tree .tree, .boq-task-tree .boq-tree-header { max-width: 1180px; }
-			.boq-task-tree .tree .tree-link {
-				min-height: 0; padding-top: 2px; padding-bottom: 2px; align-items: flex-start;
+			.boq-task-tree .tree .tree-node-toolbar .btn {
+				outline: none; box-shadow: none; border: 1px solid var(--border-color, #e2e6e9);
+				border-radius: 6px !important; margin: 0 !important; font-size: 12px; padding: 2px 8px;
 			}
-			.boq-task-tree .tree .tree-link > .node-parent,
-			.boq-task-tree .tree .tree-link > span:first-child { margin-top: 2px; }
-			.boq-task-tree .tree ul.tree-children { margin-top: 0; margin-bottom: 0; }
-			.boq-task-tree .tree li.tree-node { padding-top: 0; padding-bottom: 0; }
+
+			/* ── row layout ── */
 			.boq-tree-row {
-				display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0;
-				padding-right: 56px; font-size: var(--text-sm, 12.5px); line-height: 1.35;
+				display: flex; align-items: flex-start; gap: 10px; width: 100%; min-width: 0;
+				padding-right: 56px; line-height: 1.35; font-size: 12px;
 			}
-			/* width 0 + grow: a long description never pushes the row wider than the tree */
-			.boq-main {
-				flex: 1 1 0; width: 0; min-width: 120px; display: flex; gap: 8px;
-			}
+			.boq-main { flex: 1 1 0; width: 0; min-width: 140px; display: flex; gap: 10px; }
 			.boq-pay {
-				flex: none; min-width: 44px; color: var(--ink-gray-5, var(--text-muted));
-				font-variant-numeric: tabular-nums;
+				flex: none; color: var(--gray-600, #687178); font-variant-numeric: tabular-nums;
+				white-space: normal; overflow-wrap: anywhere;
 			}
-			.boq-desc {
-				min-width: 0; max-width: 520px; white-space: normal; overflow-wrap: anywhere;
-			}
+			.boq-desc { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 			.boq-cell {
 				flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 				font-variant-numeric: tabular-nums;
 			}
-			/* Work Operation rows: coloured, shown only (not in any total) */
+			.boq-cell-unit { width: 72px; color: var(--gray-600, #687178); }
+			.boq-cell-qty { width: 84px; text-align: right; }
+			.boq-cell-rate { width: 128px; text-align: right; }
+			.boq-cell-amount { width: 150px; text-align: right; }
+			.boq-cell-cbd { width: 88px; text-align: right; }
+
+			/* ── levels ── */
+			.boq-tree-root { font-size: 13px; font-weight: 700; padding-top: 2px; padding-bottom: 2px; }
+			.boq-tree-root .boq-cell-amount { color: var(--blue-600, #2b6cb0); font-size: 13px; }
+			.boq-task-tree .tree > li > .tree-link,
+			.boq-task-tree .tree > .tree-link {
+				background: var(--gray-100, #f3f3f3); margin-bottom: 4px;
+			}
+			.boq-tree-group .boq-desc { font-weight: 600; }
+			.boq-tree-group .boq-cell-amount { font-weight: 600; }
+			.boq-tree-group.boq-level-0 { color: var(--gray-900, #1f272e); }
+			.boq-tree-group.boq-level-0 .boq-desc { text-transform: uppercase; letter-spacing: .02em; }
+			.boq-tree-group.boq-level-0 .boq-cell-amount { font-weight: 700; }
+			.boq-tree-group.boq-level-1, .boq-tree-group.boq-level-2 { color: var(--gray-800, #383f44); }
+			.boq-tree-group.boq-level-2 .boq-desc { font-weight: 500; }
+			.boq-task-tree .tree-link:has(.boq-level-0) { border-top: 1px solid var(--border-color, #e2e6e9); border-radius: 0; margin-top: 4px; }
+			.boq-tree-group.boq-empty .boq-cell-amount { color: var(--gray-400, #c0c6cc); font-weight: normal; }
+			.boq-tree-item { color: var(--gray-800, #383f44); }
+			.boq-tree-item .boq-cell-amount { color: var(--gray-900, #1f272e); }
+			.boq-cbd-link {
+				display: inline-block; padding: 0 6px; border-radius: 8px; cursor: pointer;
+				background: var(--blue-50, #eef5fd); color: var(--blue-600, #2b6cb0); font-size: 11px;
+			}
+			.boq-cbd-link:hover { background: var(--blue-100, #d5e7fb); }
+
+			/* ── Work Operation rows: coloured, shown only (not in any total) ── */
 			.boq-tree-op {
 				color: var(--purple-700, #6b3fa0); font-style: italic;
 				background: var(--purple-50, #f6f1fd); border-left: 3px solid var(--purple-400, #a67ee5);
-				border-radius: 4px; margin-left: -4px; padding-left: 4px;
+				border-radius: 4px; margin-left: -7px; padding-left: 4px;
 			}
 			.boq-op-tag {
 				margin-left: 4px; padding: 0 5px; border-radius: 8px; font-style: normal;
-				font-size: var(--text-xs, 11px); background: var(--purple-100, #ece1fb);
+				font-size: 11px; background: var(--purple-100, #ece1fb);
 			}
-			.boq-tree-root .boq-cell-amount { color: var(--ink-gray-9, var(--text-color)); }
-			.boq-cell-unit { width: 48px; }
-			.boq-cell-qty { width: 84px; text-align: right; }
-			.boq-cell-rate { width: 96px; text-align: right; }
-			.boq-cell-amount { width: 124px; text-align: right; }
-			.boq-cell-cbd { width: 84px; text-align: right; }
+
+			/* ── header and tools ── */
+			.boq-tree-tools {
+				display: flex; align-items: center; gap: 8px; padding: 10px 8px 4px; flex-wrap: wrap;
+			}
+			.boq-tree-tools .boq-search {
+				flex: 0 1 280px; height: 28px; padding: 4px 10px; border-radius: 6px; font-size: 12px;
+				border: 1px solid var(--border-color, #e2e6e9); background: var(--control-bg, #f4f5f6);
+			}
+			.boq-tree-tools .boq-search:focus { outline: none; border-color: var(--blue-400, #5e9de0); background: #fff; }
+			.boq-tree-tools .boq-hint { color: var(--gray-500, #8d99a6); font-size: 12px; }
 			.boq-tree-header {
-				display: flex; align-items: center; gap: 8px; padding: 4px 64px 4px 12px;
-				font-size: var(--text-sm, 12px); font-weight: 600;
-				color: var(--ink-gray-5, var(--text-muted));
-				border-bottom: 1px solid var(--outline-gray-2, var(--border-color));
-				margin-bottom: 4px;
+				display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; padding: 6px 69px 6px 35px;
+				font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+				color: var(--gray-600, #687178); background: var(--gray-50, #f8f9fa);
+				border: 1px solid var(--border-color, #e2e6e9); border-radius: 8px;
 			}
-			.boq-tree-header .boq-main { padding-left: 28px; }
-			.boq-cbd-link { text-decoration: underline; cursor: pointer; white-space: nowrap; }
-			.boq-cbd-link:hover { color: var(--ink-gray-9, var(--text-color)); }
-			@media (max-width: 1199px) {
-				.boq-cell-cbd { display: none; }
-			}
-			@media (max-width: 991px) {
-				.boq-cell-rate, .boq-cell-unit { display: none; }
-			}
+			.boq-tree-header .boq-pay { color: inherit; }
+			.boq-task-tree .tree li.boq-search-hidden { display: none !important; }
+			.boq-task-tree .tree .boq-search-hit > .tree-link { background: var(--yellow-50, #fffbea); }
+
+			@media (max-width: 1199px) { .boq-cell-cbd { display: none; } }
+			@media (max-width: 991px) { .boq-cell-rate, .boq-cell-unit { display: none; } }
 			@media (max-width: 767px) {
 				.boq-cell-qty { display: none; }
 				.boq-task-tree .page-form .form-group.frappe-control { flex: 1 1 140px; max-width: none; }
@@ -561,16 +646,27 @@ frappe.provide("frappe.treeview_settings");
 		$(`<style id="boq-task-tree-style">${css}</style>`).appendTo("head");
 	}
 
-	// the header sits in the same box as the rows, so its columns line up with theirs
+	// Header and tools sit right above the tree (below the filters), in the same box as the rows,
+	// so the header columns line up with theirs. The tree is rebuilt below them on a filter change.
 	function add_header(treeview) {
 		if (!treeview.body) {
 			return;
 		}
 		const $body = $(treeview.body);
-		$body.find(".boq-tree-header").remove();
-		$body.prepend(`
+		$body.find(".boq-tree-header, .boq-tree-tools").remove();
+		const has_search = Boolean(treeview.$search_input); // Frappe 17 has its own search box
+		const $tools = $(`
+			<div class="boq-tree-tools">
+				${has_search ? "" : `<input type="search" class="boq-search" placeholder="${__("Search pay item no or description")}">`}
+				<span class="boq-hint"></span>
+			</div>
+		`);
+		const $header = $(`
 			<div class="boq-tree-header">
-				<span class="boq-main">${__("Pay Item No")} · ${__("Description")}</span>
+				<span class="boq-main">
+					<span class="boq-pay" style="width:${INDENT + PAY_WIDTH}px;flex-basis:${INDENT + PAY_WIDTH}px;padding-left:${INDENT}px">${__("Pay Item No")}</span>
+					<span class="boq-desc">${__("Description")}</span>
+				</span>
 				<span class="boq-cell boq-cell-unit">${__("Unit")}</span>
 				<span class="boq-cell boq-cell-qty">${__("Qty")}</span>
 				<span class="boq-cell boq-cell-rate">${__("Unit Rate")}</span>
@@ -578,6 +674,49 @@ frappe.provide("frappe.treeview_settings");
 				<span class="boq-cell boq-cell-cbd">${__("CBD")}</span>
 			</div>
 		`);
+		const $tree = $body.children(".tree").first();
+		if ($tree.length) {
+			$tree.before($tools, $header);
+		} else {
+			$body.append($tools, $header);
+		}
+		if (!has_search) {
+			$tools.find(".boq-search").on("input", frappe.utils.debounce((e) => search_tree(e.target.value), 300));
+		}
+	}
+
+	// Frappe 15 has no tree search: load every row once, then hide what does not match.
+	async function search_tree(text) {
+		const tree = cur_tree;
+		if (!tree || !tree.wrapper) return;
+		const txt = (text || "").trim().toLowerCase();
+		const $hint = $(".boq-task-tree .boq-hint");
+		const $nodes = tree.wrapper.find("li.tree-node");
+		$nodes.removeClass("boq-search-hidden boq-search-hit");
+		if (!txt) {
+			$hint.text("");
+			return;
+		}
+		if (!tree.boq_all_loaded) {
+			$hint.text(__("Loading all rows..."));
+			await tree.load_children(tree.root_node, true);
+			tree.boq_all_loaded = true;
+			if (txt !== ($(".boq-task-tree .boq-search").val() || "").trim().toLowerCase()) return;
+		}
+		const $all = tree.wrapper.find("li.tree-node");
+		$all.addClass("boq-search-hidden");
+		let hits = 0;
+		$all.each((i, li) => {
+			const $li = $(li);
+			const label = $li.children(".tree-link").find(".tree-label").text().toLowerCase();
+			if (!label.includes(txt)) return;
+			hits++;
+			$li.addClass("boq-search-hit").removeClass("boq-search-hidden");
+			$li.parentsUntil(tree.wrapper, "li.tree-node").removeClass("boq-search-hidden");
+			$li.parents("ul.tree-children").show();
+			$li.find("li.tree-node").removeClass("boq-search-hidden");
+		});
+		$hint.text(hits ? __("{0} matching rows", [hits]) : __("Nothing matches"));
 	}
 
 	const original_onload = settings.onload;
