@@ -36,11 +36,22 @@ frappe.provide("frappe.treeview_settings");
 		if (value === null || value === undefined || value === "") {
 			return "";
 		}
-		return format_currency(value, currency_of(data), decimals_of(value, 2));
+		return format_currency(value, currency_of(data), decimals_of(value));
 	}
 
-	// Only the decimals that are not zero, up to 7 (1,080,000 / 12.50 / 0.1234566)
-	const decimals_of = (value, min) => construction_management.boq.decimals(value, min);
+	// The tree shows 2 decimals, or none for a whole number (1,080,000 / 12.50 / 0.12). The value
+	// keeps up to 7 (dialogs and the form show them all); hover a rounded cell to see it in full.
+	function decimals_of(value) {
+		return Math.abs(flt(value) - Math.round(flt(value))) < 0.005 ? 0 : 2;
+	}
+
+	// Tooltip with the full value, only when the tree rounded it
+	function full_value(value, data, money) {
+		if (!flt(value) || construction_management.boq.decimals(value) <= 2) return "";
+		const places = construction_management.boq.decimals(value);
+		return money ? format_currency(value, currency_of(data), places) : format_number(value, null, places);
+	}
+
 	const BOQ_NUMBER = { precision: 7, boq_decimals: 1 };
 
 	// how deep a node sits under the root: 0 = bill, 1 = section, ...
@@ -129,12 +140,13 @@ frappe.provide("frappe.treeview_settings");
 			const level = Math.min(depth_of(node), 2);
 			const empty = !flt(data.amount);
 			const amount = empty ? "—" : fmt_currency(data.amount, data);
+			const amount_title = empty ? __("No pay items with an amount yet") : full_value(data.amount, data, true);
 			return `<span class="boq-tree-row boq-tree-group boq-level-${level}${empty ? " boq-empty" : ""}">
 				${main_cell(data, true, depth_of(node))}
 				${cell("unit", "")}
 				${cell("qty", "")}
 				${cell("rate", "")}
-				${cell("amount", amount, empty ? __("No pay items with an amount yet") : "")}
+				${cell("amount", amount, amount_title)}
 				${cell("cbd", "")}
 			</span>`;
 		}
@@ -145,12 +157,14 @@ frappe.provide("frappe.treeview_settings");
 			  )}">${esc(data.cbd)}</span>`
 			: "";
 
+		const rate_title = full_value(data.unit_rate, data, true);
+		const amount_title = full_value(data.amount, data, true);
 		return `<span class="boq-tree-row boq-tree-item">
 			${main_cell(data, false, depth_of(node))}
 			${cell("unit", esc(data.uom))}
-			${cell("qty", fmt_qty(data.qty))}
-			${cell("rate", data.unit_rate ? fmt_currency(data.unit_rate, data) : "")}
-			${cell("amount", data.amount ? fmt_currency(data.amount, data) : "")}
+			${cell("qty", fmt_qty(data.qty), full_value(data.qty, data))}
+			${cell("rate", data.unit_rate ? fmt_currency(data.unit_rate, data) : "", rate_title)}
+			${cell("amount", data.amount ? fmt_currency(data.amount, data) : "", amount_title)}
 			${cell("cbd", cbd)}
 		</span>`;
 	};
