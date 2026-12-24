@@ -665,6 +665,8 @@ def _build_oid_rows(doc):
 		if key:
 			existing[key] = row
 	grouped = {}
+	planned = {}
+	durations = {}
 	for row in doc.get("daily_machinery_evaluation") or []:
 		key = row.get("plate_no") or row.get("machinery") or row.get("plate_number")
 		if not key:
@@ -685,9 +687,11 @@ def _build_oid_rows(doc):
 				}
 			)
 		target = grouped[key]
-		target["planned_oh"] = flt(target["planned_oh"]) + flt(
-			row.get("planned_hour") if row.get("planned_hour") not in (None, "") else row.get("duration_hr")
-		)
+		# Planned hours belong to the machine (every row of it carries them): count them once.
+		# A machine with no planned hours is planned for the hours it was on site.
+		planned[key] = max(planned.get(key, 0.0), flt(row.get("planned_hour")))
+		durations[key] = durations.get(key, 0.0) + flt(row.get("duration_hr"))
+		target["planned_oh"] = flt(planned[key] or durations[key], 4)
 		target["actual_oh"] = flt(target["actual_oh"]) + flt(row.get("operating_hr"))
 		target["mobilization_hr"] = flt(target["mobilization_hr"]) + flt(row.get("mobilization_hr"))
 		for code in ("FL", "AD", "OP", "ED", "WC", "LC", "SU"):
@@ -994,6 +998,19 @@ def _machine_key(row, extra_key=None):
 	return f"{extra_key(row) if extra_key else ''}|{plate}"
 
 
+def _sync_machine_planned_hours(rows, extra_key=None):
+	"""Planned hours are the machine's for the day, not each task's: every row of one plate gets
+	the same value (the form copies an edit to all of them; here the largest one wins)."""
+	groups = {}
+	for row in rows or []:
+		groups.setdefault(_machine_key(row, extra_key), []).append(row)
+	for group in groups.values():
+		hours = max(flt(row.get("planned_hour")) for row in group)
+		if hours:
+			for row in group:
+				row.planned_hour = hours
+
+
 def _set_machine_availability(rows, availability_field="availability_master_pct", extra_key=None):
 	"""Availability and utilization belong to the machine, not to each task it worked on: every
 	row of one plate gets the machine's figures for the day (hours summed over its rows, planned
@@ -1188,6 +1205,8 @@ def _calculate_source_rows(doc):
 		doc.name,
 	)
 
+	_sync_machine_planned_hours(doc.daily_machinery_evaluation)
+	_sync_machine_planned_hours(doc.get("daily_sub_work_evaluation"), lambda row: row.get("subcontractor") or "")
 	operations = task_operations([row.get("task") for row in doc.daily_machinery_evaluation or []])
 	for row in doc.daily_machinery_evaluation or []:
 		_prepare_machinery_evaluation_row(doc, row, operations)
@@ -2644,6 +2663,7 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 	# end time, OID status and actual qty; OID, Equipment hours and Physical Progress follow.
 	evaluation = []
 	equipment = {}
+	machine_hours = {}
 	for item in targets.get("work_items") or []:
 		hours = flt(item["planned"].get(day_key))
 		if not hours or not item.get("machinery"):
@@ -2663,6 +2683,8 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 		if item.get("operation") or flt(item.get("price_share")):
 			row["price_share"] = flt(item.get("price_share"))
 		evaluation.append(row)
+		machine = plate_no or item["machinery"]
+		machine_hours[machine] = machine_hours.get(machine, 0) + hours
 		# Equipment Expense: only the machine and its rental rate. Hours come from OID on save.
 		if plate_no and plate_no not in equipment:
 			meta = _equipment_defaults(plate_no)
@@ -2675,6 +2697,10 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 				"subgroup": meta.get("subgroup") or item["machinery"],
 				"rental_rate_op": flt(item.get("rate")),
 			}
+
+	# A machine planned on several tasks: each of its rows carries the machine's hours for the day.
+	for row in evaluation:
+		row["planned_hour"] = flt(machine_hours.get(row["plate_no"] or row["machinery"]), 2)
 
 	# Manpower and material: planned values only. Actuals come from the Daily Cost Report and
 	# Stock Entries (merged on every save) or are typed in on site.

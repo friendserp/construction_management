@@ -19,6 +19,7 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	_apply_hauling,
 	_project_equipment,
 	_set_machine_availability,
+	_sync_machine_planned_hours,
 	station_metres,
 	truck_capacity_for,
 	truck_speed,
@@ -148,7 +149,7 @@ class TestDailyMonitoring(FrappeTestCase):
 		_build_oid_rows(doc)
 		self.assertEqual(len(doc.daily_oid), 1)
 		row = doc.daily_oid[0]
-		self.assertEqual(row.planned_oh, 12.0)
+		self.assertEqual(row.planned_oh, 8.0)  # the machine's planned hours, once
 		self.assertEqual(row.actual_oh, 5.0)
 		self.assertEqual(row.mobilization_hr, 1.0)
 		self.assertEqual(row.total_idle_hr, 2.0)
@@ -885,6 +886,24 @@ class TestDailyMonitoring(FrappeTestCase):
 		for row in rows[:3]:
 			self.assertEqual((row.availability_master_pct, row.utilization_pct), (100.0, 75.0))
 		self.assertEqual((rows[3].availability_master_pct, rows[3].utilization_pct), (50.0, 100.0))
+
+	def test_planned_hours_are_per_machine(self):
+		"""All rows of one plate carry the machine's planned hours; OID counts them once."""
+		rows = [
+			frappe._dict(name="a", plate_no="EQ-1", machinery="Grader", oid="Operational", planned_hour=8,
+				duration_hr=3, operating_hr=3),
+			frappe._dict(name="b", plate_no="EQ-1", machinery="Grader", oid="Operational", planned_hour=0,
+				duration_hr=3, operating_hr=3),
+			frappe._dict(name="c", plate_no="EQ-2", machinery="Dozer", oid="Operational", planned_hour=0,
+				duration_hr=4, operating_hr=4),
+		]
+		_sync_machine_planned_hours(rows)
+		self.assertEqual([row.planned_hour for row in rows], [8, 8, 0])
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.set("daily_machinery_evaluation", rows)
+		_build_oid_rows(doc)
+		planned = {row.plate_no: row.planned_oh for row in doc.daily_oid}
+		self.assertEqual(planned, {"EQ-1": 8.0, "EQ-2": 4.0})  # no plan: hours on site
 
 	def test_project_equipment_filters_by_location(self):
 		equipment = [

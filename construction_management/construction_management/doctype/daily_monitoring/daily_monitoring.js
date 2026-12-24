@@ -399,10 +399,11 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_machinery_evaluation",
 		groups: ["", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", PCT_FIELD("availability_master_pct"), PCT_FIELD("utilization_pct"), "remarks"],
+		fields: [{ compute: (row) => row.s_no || "" }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_master_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
-			columns: [0, 1, 2, 3],
-			// Availability and utilization are the machine's, not each task's: one cell per machine.
+			// No., type, owner, plate and planned hour; availability and utilization (tail) are the
+			// machine's, not each task's: one cell per machine.
+			columns: [0, 1, 2, 3, 14],
 			tail_columns: [3, 2],
 			key: (row) => String(row.plate_no || row.plate_number || "").trim(),
 		},
@@ -414,9 +415,9 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_sub_work_evaluation",
 		groups: ["", "", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Subcontractor", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
+		fields: [{ compute: (row) => row.s_no || "" }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
-			columns: [0, 1, 2, 3, 4],
+			columns: [0, 1, 2, 3, 4, 15],
 			tail_columns: [3, 2],
 			key: (row) =>
 				`${String(row.subcontractor || "").trim()}|${String(
@@ -822,7 +823,7 @@ frappe.ui.form.on("Daily Monitoring Machinery Evaluation", {
 	idle_reason: recalc_machinery_evaluation_row,
 	down_reason: recalc_machinery_evaluation_row,
 	unit: recalc_machinery_evaluation_row,
-	planned_hour: recalc_machinery_evaluation_row,
+	planned_hour: sync_planned_hour,
 	actual_qty: recalc_machinery_evaluation_row,
 	price_share: recalc_machinery_evaluation_row,
 	standard_output: recalc_machinery_evaluation_row,
@@ -838,7 +839,7 @@ frappe.ui.form.on("Daily Monitoring Sub Work Evaluation", {
 	idle_reason: recalc_sub_work_evaluation_row,
 	down_reason: recalc_sub_work_evaluation_row,
 	unit: recalc_sub_work_evaluation_row,
-	planned_hour: recalc_sub_work_evaluation_row,
+	planned_hour: sync_planned_hour,
 	actual_qty: recalc_sub_work_evaluation_row,
 	price_share: recalc_sub_work_evaluation_row,
 	standard_output: recalc_sub_work_evaluation_row,
@@ -1595,6 +1596,11 @@ function fetch_machinery_evaluation_task_values(frm, cdt, cdn) {
 function fetch_machinery_evaluation_plate_values(frm, cdt, cdn) {
 	const row = current_row(frm, cdt, cdn);
 	if (!row || !row.plate_no) return;
+	// The machine already has planned hours on another row: this row takes them.
+	const hours = flt(machine_planned_hours(frm, row));
+	if (hours && flt(row.planned_hour) !== hours) {
+		frappe.model.set_value(cdt, cdn, "planned_hour", hours);
+	}
 	frappe.db
 		.get_value("Equipment Master", row.plate_no, ["ownership_type", "plate_number"])
 		.then((r) => {
@@ -1836,6 +1842,51 @@ function machine_key(row, extra_key) {
 	return `${extra_key ? extra_key(row) : ""}|${plate}`;
 }
 
+// Planned hours are the machine's for the day, not each task's: all rows of one plate carry
+// the same value (mirrors _sync_machine_planned_hours). An edit on one row goes to all of them.
+const PLANNED_TABLES = {
+	"Daily Monitoring Machinery Evaluation": { table: "daily_machinery_evaluation", extra_key: null },
+	"Daily Monitoring Sub Work Evaluation": {
+		table: "daily_sub_work_evaluation",
+		extra_key: (row) => row.subcontractor || "",
+	},
+};
+
+function same_machine_rows(frm, row) {
+	const config = PLANNED_TABLES[row.doctype];
+	if (!config || !String(row.plate_no || row.plate_number || "").trim()) return [];
+	const key = machine_key(row, config.extra_key);
+	return (frm.doc[config.table] || []).filter((other) => other.name !== row.name && machine_key(other, config.extra_key) === key);
+}
+
+function machine_planned_hours(frm, row) {
+	return same_machine_rows(frm, row).reduce((hours, other) => Math.max(hours, flt(other.planned_hour)), 0);
+}
+
+function sync_planned_hour(frm, cdt, cdn) {
+	const row = current_row(frm, cdt, cdn);
+	if (!row) return;
+	const others = same_machine_rows(frm, row);
+	others.forEach((other) => {
+		other.planned_hour = row.planned_hour;
+	});
+	if (others.length) frm.refresh_field(PLANNED_TABLES[cdt].table);
+	if (cdt === "Daily Monitoring Sub Work Evaluation") recalc_sub_work_evaluation_row(frm, cdt, cdn);
+	else recalc_machinery_evaluation_row(frm, cdt, cdn);
+}
+
+function sync_machine_planned_hours(rows, extra_key) {
+	const groups = {};
+	(rows || []).forEach((row) => {
+		const key = machine_key(row, extra_key);
+		(groups[key] = groups[key] || []).push(row);
+	});
+	Object.values(groups).forEach((group) => {
+		const hours = Math.max(...group.map((row) => flt(row.planned_hour)));
+		if (hours) group.forEach((row) => (row.planned_hour = hours));
+	});
+}
+
 function set_machine_availability(rows, availability_field, extra_key) {
 	const groups = {};
 	(rows || []).forEach((row) => {
@@ -1958,10 +2009,12 @@ function sub_work_evaluation_report_rows(rows) {
 	const result = [];
 	let group = [];
 	let group_key = "";
+	let total_planned = 0;
 	const flush_group = () => {
 		if (!group.length) return;
 		result.push(...group);
 		const planned_hour = evaluation_machine_planned_hours(group);
+		total_planned += planned_hour;
 		if (group_key !== "|") {
 			result.push(
 				build_evaluation_total(
@@ -1997,7 +2050,7 @@ function sub_work_evaluation_report_rows(rows) {
 				row_type: "Total",
 				machinery: "Total",
 			},
-			{ availability_field: "availability_pct" }
+			{ availability_field: "availability_pct", skip_fields: ["planned_hour"], planned_hour: total_planned }
 		)
 	);
 	return result;
@@ -2041,6 +2094,8 @@ function build_oid_rows(frm) {
 		return map;
 	}, {});
 	const grouped = {};
+	const planned = {};
+	const durations = {};
 	(frm.doc.daily_machinery_evaluation || []).forEach((row) => {
 		const key = row.plate_no || row.machinery || row.plate_number;
 		if (!key) return;
@@ -2064,7 +2119,10 @@ function build_oid_rows(frm) {
 			});
 		}
 		const target = grouped[key];
-		target.planned_oh = flt(target.planned_oh) + flt(value_or(row.planned_hour, row.duration_hr));
+		// Planned hours belong to the machine (every row of it carries them): count them once.
+		planned[key] = Math.max(planned[key] || 0, flt(row.planned_hour));
+		durations[key] = (durations[key] || 0) + flt(row.duration_hr);
+		target.planned_oh = flt(planned[key] || durations[key], 4);
 		target.actual_oh = flt(target.actual_oh) + flt(row.operating_hr);
 		target.mobilization_hr = flt(target.mobilization_hr) + flt(row.mobilization_hr);
 		OID_IDLE_FIELDS.forEach((field) => {
@@ -2426,10 +2484,12 @@ function machinery_evaluation_report_rows(rows) {
 	const result = [];
 	let group = [];
 	let group_key = "";
+	let total_planned = 0;
 	const flush_group = () => {
 		if (!group.length) return;
 		result.push(...group);
 		const planned_hour = evaluation_machine_planned_hours(group);
+		total_planned += planned_hour;
 		if (group_key) {
 			result.push(
 				build_evaluation_total(
@@ -2455,10 +2515,11 @@ function machinery_evaluation_report_rows(rows) {
 	});
 	flush_group();
 	result.push(
-		build_evaluation_total(report, {
-			row_type: "Total",
-			machinery: "Total",
-		})
+		build_evaluation_total(
+			report,
+			{ row_type: "Total", machinery: "Total" },
+			{ skip_fields: ["planned_hour"], planned_hour: total_planned }
+		)
 	);
 	return result;
 }
@@ -2640,6 +2701,8 @@ function calculate_source_rows(frm) {
 	(frm.doc.daily_structure_income || []).forEach(calc_structure_income_row);
 	(frm.doc.daily_structure_income_sub || []).forEach(calc_structure_income_sub_row);
 	(frm.doc.daily_progress || []).forEach(calc_progress_row);
+	sync_machine_planned_hours(frm.doc.daily_machinery_evaluation);
+	sync_machine_planned_hours(frm.doc.daily_sub_work_evaluation, (row) => row.subcontractor || "");
 	(frm.doc.daily_machinery_evaluation || []).forEach((row) => calc_machinery_evaluation_row(row, frm));
 	(frm.doc.daily_sub_work_evaluation || []).forEach(calc_sub_work_evaluation_row);
 	set_machine_availability(frm.doc.daily_machinery_evaluation, "availability_master_pct");
