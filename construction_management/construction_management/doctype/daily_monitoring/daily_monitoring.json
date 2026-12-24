@@ -21,7 +21,6 @@
   "consultant",
   "client",
   "section_break_contract",
-  "contract_qty",
   "contract_amount",
   "supplementary_agreement",
   "variation_amount",
@@ -269,12 +268,6 @@
    "fieldname": "section_break_contract",
    "fieldtype": "Section Break",
    "label": "Contract Information"
-  },
-  {
-   "fieldname": "contract_qty",
-   "fieldtype": "Float",
-   "label": "Contract Qty",
-   "read_only": 1
   },
   {
    "fieldname": "contract_amount",
@@ -1130,7 +1123,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-02 01:05:44.294887",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring",

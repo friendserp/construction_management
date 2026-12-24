@@ -11,9 +11,15 @@
   "ownership",
   "oid",
   "task",
-  "operation",
   "station_start",
   "station_end",
+  "is_dump_truck",
+  "loading_station",
+  "offset_km",
+  "hauling_distance_km",
+  "truck_speed_kmh",
+  "load_unload_hr",
+  "truck_capacity_m3",
   "start_time",
   "end_time",
   "idle_reason",
@@ -53,13 +59,13 @@
    "fieldname": "plate_no",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Equipment Master",
+   "label": "Plate No",
    "options": "Equipment Master"
   },
   {
    "fieldname": "plate_number",
    "fieldtype": "Data",
-   "in_list_view": 1,
+   "hidden": 1,
    "label": "Plate Number",
    "read_only": 1
   },
@@ -91,25 +97,72 @@
    "options": "Task"
   },
   {
-   "fieldname": "operation",
-   "fieldtype": "Link",
-   "label": "Operation",
-   "options": "Work Operation Item",
-   "in_list_view": 1,
-   "columns": 1,
-   "description": "Operation of the pay item this machine worked on. Sets the price share and standard output."
-  },
-  {
+   "description": "Dump trucks: start of the dumping section.",
    "fieldname": "station_start",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Start Station"
   },
   {
+   "description": "Dump trucks: end of the dumping section.",
    "fieldname": "station_end",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "End Station"
+  },
+  {
+   "description": "Set from the machinery: shows the hauling fields.",
+   "fieldname": "is_dump_truck",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Dump Truck",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Where the truck is loaded, e.g. 128+000. Start / End Station is the dumping section.",
+   "fieldname": "loading_station",
+   "fieldtype": "Data",
+   "label": "Loading Station"
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Extra distance off the road, one way.",
+   "fieldname": "offset_km",
+   "fieldtype": "Float",
+   "label": "Offset (Km)"
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Round trip: |middle of the dumping section - loading station| x 2 + 2 x offset.",
+   "fieldname": "hauling_distance_km",
+   "fieldtype": "Float",
+   "label": "Hauling Distance (Km)",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Under 3 km: 5, 3 to 10 km: 10, 10 km or more: 15.",
+   "fieldname": "truck_speed_kmh",
+   "fieldtype": "Float",
+   "label": "Speed (km/hr)",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Loading + unloading time per trip. Default 0.15 (1.5 for pipe hauling).",
+   "fieldname": "load_unload_hr",
+   "fieldtype": "Float",
+   "label": "L+UL Time (hr)",
+   "precision": "3"
+  },
+  {
+   "depends_on": "eval:doc.is_dump_truck",
+   "description": "Per trip. Default 12; backfill 10, masonry stone 8, cut to fill / borrow 8.4, pipe 6, RCP stone 8.",
+   "fieldname": "truck_capacity_m3",
+   "fieldtype": "Float",
+   "label": "Capacity (m3)"
   },
   {
    "fieldname": "start_time",
@@ -169,10 +222,12 @@
    "label": "Price Share"
   },
   {
+   "description": "Dump trucks: capacity / (hauling distance / speed + L+UL time).",
    "fieldname": "standard_output",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Standard Output"
+   "label": "Standard Output",
+   "read_only_depends_on": "eval:doc.is_dump_truck && doc.hauling_distance_km"
   },
   {
    "fieldname": "expected_qty",
@@ -290,7 +345,7 @@
  "istable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-12 12:00:00.000000",
+ "modified": "2026-12-24 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring Machinery Evaluation",

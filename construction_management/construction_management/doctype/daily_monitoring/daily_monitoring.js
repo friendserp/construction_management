@@ -21,6 +21,48 @@ function plate_label(plate_no) {
 
 const PLATE_FIELD = { text: true, compute: (row) => plate_label(row.plate_no || row.plate_number) };
 
+// A percent column of an HTML table: "85.50%".
+const PCT_FIELD = (fieldname) => ({
+	text: true,
+	compute: (row) => {
+		const text = format_num(row[fieldname], 2);
+		return text ? `${text}%` : "";
+	},
+});
+
+// Dump truck hauling columns: added to a Work Evaluation table before the remark, only when the
+// table has a dump truck. Other machines leave them blank.
+const HAULING_COLUMNS = [
+	["Loading Station", "loading_station"],
+	["Offset (Km)", "offset_km"],
+	["Hauling Distance (Km)", "hauling_distance_km"],
+	["Speed (km/hr)", "truck_speed_kmh"],
+	["L+UL Time (hr)", "load_unload_hr"],
+	["Capacity (m3)", "truck_capacity_m3"],
+];
+
+function with_hauling_columns(layout, rows) {
+	const has_truck = (rows || []).some(
+		(row) => !is_evaluation_total_row(row) && (cint(row.is_dump_truck) || is_dump_truck(row.machinery))
+	);
+	if (!has_truck) return layout;
+	const at = layout.fields.length - 1;
+	const insert = (list, items) => [...list.slice(0, at), ...items, ...list.slice(at)];
+	const truck_cell = (fieldname) => ({
+		text: true,
+		compute: (row) => {
+			if (is_evaluation_total_row(row) || !(cint(row.is_dump_truck) || is_dump_truck(row.machinery))) return "";
+			const value = row[fieldname];
+			return typeof value === "number" ? format_num(value, fieldname === "hauling_distance_km" ? 3 : 2) : value || "";
+		},
+	});
+	return Object.assign({}, layout, {
+		groups: insert(layout.groups, HAULING_COLUMNS.map(() => "Dump Truck Hauling")),
+		columns: insert(layout.columns, HAULING_COLUMNS.map(([label]) => label)),
+		fields: insert(layout.fields, HAULING_COLUMNS.map(([, fieldname]) => truck_cell(fieldname))),
+	});
+}
+
 // HTML tables show a task by its subject (description) and BOQ pay item no., never the Task
 // record id. Both come from the project's task options, loaded once per project.
 function task_option(frm, task) {
@@ -357,11 +399,14 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_machinery_evaluation",
 		groups: ["", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", "availability_master_pct", "utilization_pct", "remarks"],
+		fields: [{ compute: (row) => row.s_no || "" }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", PCT_FIELD("availability_master_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
 			columns: [0, 1, 2, 3],
+			// Availability and utilization are the machine's, not each task's: one cell per machine.
+			tail_columns: [3, 2],
 			key: (row) => String(row.plate_no || row.plate_number || "").trim(),
 		},
+		adapt: with_hauling_columns,
 		prepare: (rows) => machinery_evaluation_report_rows(rows),
 	},
 	sub_work_evaluation_html: {
@@ -369,9 +414,10 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_sub_work_evaluation",
 		groups: ["", "", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Subcontractor", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", "availability_pct", "utilization_pct", "remarks"],
+		fields: [{ compute: (row) => row.s_no || "" }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", "efficiency_pct", PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
 			columns: [0, 1, 2, 3, 4],
+			tail_columns: [3, 2],
 			key: (row) =>
 				`${String(row.subcontractor || "").trim()}|${String(
 					row.plate_no || row.plate_number || ""
@@ -631,12 +677,16 @@ frappe.ui.form.on("Daily Monitoring", {
 				frm.doc.project ? { filters: { project: frm.doc.project } } : {}
 			);
 		});
-		// XL-1: a machine works on one operation of its pay item.
-		frm.set_query("operation", "daily_machinery_evaluation", (doc, cdt, cdn) => {
+		// Work Evaluation: only the machines located at the project (Equipment Master location).
+		frm.set_query("machinery", "daily_machinery_evaluation", (doc) => ({
+			query: `${NS}.machinery_query`,
+			filters: { project: doc.project || "" },
+		}));
+		frm.set_query("plate_no", "daily_machinery_evaluation", (doc, cdt, cdn) => {
 			const row = locals[cdt][cdn] || {};
 			return {
-				query: "construction_management.construction_management.doctype.work_operation.work_operation.operation_query",
-				filters: row.task ? { task: row.task } : { project: doc.project },
+				query: `${NS}.equipment_query`,
+				filters: { project: doc.project || "", machinery: row.machinery || "" },
 			};
 		});
 		load_task_options(frm);
@@ -758,8 +808,14 @@ frappe.ui.form.on("Daily Monitoring Structure Income", {
 
 frappe.ui.form.on("Daily Monitoring Machinery Evaluation", {
 	task: fetch_machinery_evaluation_task_values,
-	operation: fetch_machinery_evaluation_operation_values,
 	plate_no: fetch_machinery_evaluation_plate_values,
+	machinery: recalc_machinery_evaluation_row,
+	station_start: recalc_machinery_evaluation_row,
+	station_end: recalc_machinery_evaluation_row,
+	loading_station: recalc_machinery_evaluation_row,
+	offset_km: recalc_machinery_evaluation_row,
+	load_unload_hr: recalc_machinery_evaluation_row,
+	truck_capacity_m3: recalc_machinery_evaluation_row,
 	oid: recalc_machinery_evaluation_row,
 	start_time: recalc_machinery_evaluation_row,
 	end_time: recalc_machinery_evaluation_row,
@@ -983,8 +1039,42 @@ function try_resolve_weekly_plan(frm) {
 				} else {
 					show_weekly_plan_banner(frm);
 				}
+			} else if (frm.doc.weekly_plan) {
+				// No Weekly Plan covers the new date: unlink the old one (its window no longer
+				// fits) and take the reporting period back from the project's plans.
+				const old_plan = frm.doc.weekly_plan;
+				frm.set_value("weekly_plan", null).then(() => {
+					show_weekly_plan_banner(frm);
+					reset_reporting_period(frm);
+				});
+				frappe.show_alert(
+					{
+						message: __("No Weekly Plan covers {0}: {1} was unlinked.", [
+							frappe.datetime.str_to_user(frm.doc.report_date),
+							old_plan,
+						]),
+						indicator: "orange",
+					},
+					7
+				);
 			}
 		}
+	});
+}
+
+function reset_reporting_period(frm) {
+	if (!frm.doc.project) return;
+	frappe.call({
+		method: `${NS}.get_project_defaults`,
+		args: { project: frm.doc.project, report_date: frm.doc.report_date || null },
+		callback(r) {
+			const values = r.message || {};
+			const updates = {};
+			["reporting_from", "reporting_to"].forEach((field) => {
+				updates[field] = values[field] || null;
+			});
+			frm.set_value(updates);
+		},
 	});
 }
 
@@ -992,7 +1082,7 @@ function prefill_from_project(frm) {
 	if (!frm.doc.project) return;
 	frappe.call({
 		method: `${NS}.get_project_defaults`,
-		args: { project: frm.doc.project },
+		args: { project: frm.doc.project, report_date: frm.doc.report_date || null },
 		freeze: true,
 		freeze_message: __("Fetching project details..."),
 		callback(r) {
@@ -1081,9 +1171,9 @@ function load_planned_day(frm) {
 	});
 }
 
-// Fields of a Work Evaluation row that come from the Weekly Plan (machine, task, operation and
-// the day's planned hours). Times, OID status, stations, actual qty and remarks are the site's.
-const EVALUATION_PLAN_FIELDS = ["machinery", "plate_no", "task", "operation", "unit", "planned_hour", "standard_output", "price_share"];
+// Fields of a Work Evaluation row that come from the Weekly Plan (machine, task and the day's
+// planned hours). Times, OID status, stations, actual qty and remarks are the site's.
+const EVALUATION_PLAN_FIELDS = ["machinery", "plate_no", "task", "unit", "planned_hour", "standard_output", "price_share"];
 
 function evaluation_key(row) {
 	return [row.task || "", row.machinery || "", row.plate_no || ""].join("\u0000");
@@ -1453,26 +1543,6 @@ function fetch_structure_income_task_values(frm, cdt, cdn) {
 		});
 }
 
-function fetch_machinery_evaluation_operation_values(frm, cdt, cdn) {
-	// XL-1: the operation gives the pay item, the price share and the standard output.
-	const row = current_row(frm, cdt, cdn);
-	if (!row || !row.operation) return;
-	frappe
-		.call({
-			method: "construction_management.construction_management.doctype.work_operation.work_operation.get_operation",
-			args: { name: row.operation },
-		})
-		.then((r) => {
-			const op = r.message || {};
-			if (op.operation_name) frappe.utils.add_link_title("Work Operation Item", row.operation, op.operation_name);
-			if (op.task && row.task !== op.task) row.task = op.task;
-			row.price_share = flt(op.price_share);
-			if (!flt(row.standard_output)) row.standard_output = flt(op.standard_output);
-			refresh_child_row(frm, cdt, cdn);
-			recalculate_all(frm);
-		});
-}
-
 function fetch_machinery_evaluation_task_values(frm, cdt, cdn) {
 	const row = current_row(frm, cdt, cdn);
 	if (!row || !row.task) return;
@@ -1501,11 +1571,13 @@ function fetch_machinery_evaluation_task_values(frm, cdt, cdn) {
 			}
 			row.activity = task.subject || task_id;
 			if (cdt === "Daily Monitoring Machinery Evaluation") {
-				// Unit, price share, operation and standard output belong to the pay item: do not
-				// carry them over when a (planned) row is switched to another task. The operation
-				// of the new task is picked by machine type on save.
-				if (row.operation || row.unit || flt(row.price_share)) row.standard_output = 0;
-				row.operation = null;
+				// Unit, price share and standard output belong to the pay item: do not carry them
+				// over when a (planned) row is switched to another task. The price share of the
+				// machine type's operation on the new task is set on save. A dump truck's capacity
+				// and load time default from the new activity.
+				if (row.unit || flt(row.price_share)) row.standard_output = 0;
+				row.truck_capacity_m3 = 0;
+				row.load_unload_hr = 0;
 				row.unit = null;
 				row.price_share = null;
 			}
@@ -1526,6 +1598,14 @@ function fetch_machinery_evaluation_plate_values(frm, cdt, cdn) {
 			row.ownership = equipment.ownership_type || row.ownership;
 			row.plate_number = equipment.plate_number || "";
 			refresh_child_row(frm, cdt, cdn);
+		});
+	if (cdt !== "Daily Monitoring Machinery Evaluation") return;
+	// The plate decides the machine type (Dozer, Dump Truck ...).
+	frappe
+		.call({ method: `${NS}.plate_machinery`, args: { plate_no: row.plate_no } })
+		.then((r) => {
+			if (!r.message || r.message === row.machinery) return;
+			frappe.model.set_value(cdt, cdn, "machinery", r.message);
 		});
 }
 
@@ -1682,7 +1762,104 @@ function machinery_availability_values(row) {
 	};
 }
 
-function calc_machinery_evaluation_row(row) {
+// Dump trucks: standard output per trip from the hauling distance (mirrors _apply_hauling in
+// daily_monitoring.py, Excel "Basic Eva." D/Truck rows).
+const TRUCK_CAPACITY_KEYWORDS = [
+	["backfill", 10],
+	["masonry", 8],
+	["cut to fill", 8.4],
+	["borrow", 8.4],
+	["pipe", 6],
+	["rcp", 8],
+];
+
+function is_dump_truck(machinery) {
+	const value = String(machinery || "").toLowerCase();
+	return value.includes("dump") || value.includes("d/truck");
+}
+
+function station_metres(value) {
+	const text = String(value || "").replace(/[^0-9+.]/g, "");
+	if (!text || !/\d/.test(text)) return null;
+	if (text.includes("+")) {
+		const at = text.indexOf("+");
+		return flt(text.slice(0, at)) * 1000 + flt(text.slice(at + 1).replace(/\+/g, ""));
+	}
+	return flt(text);
+}
+
+function truck_speed(distance_km) {
+	if (distance_km < 3) return 5;
+	if (distance_km < 10) return 10;
+	return 15;
+}
+
+function apply_hauling(row, activity) {
+	row.is_dump_truck = is_dump_truck(row.machinery) ? 1 : 0;
+	if (!row.is_dump_truck) {
+		["loading_station", "offset_km", "hauling_distance_km", "truck_speed_kmh", "load_unload_hr", "truck_capacity_m3"].forEach(
+			(fieldname) => {
+				row[fieldname] = null;
+			}
+		);
+		return;
+	}
+	const text = String(activity || "").toLowerCase();
+	if (!flt(row.truck_capacity_m3)) {
+		const match = TRUCK_CAPACITY_KEYWORDS.find(([keyword]) => text.includes(keyword));
+		row.truck_capacity_m3 = match ? match[1] : 12;
+	}
+	if (!flt(row.load_unload_hr)) row.load_unload_hr = text.includes("pipe") ? 1.5 : 0.15;
+	const loading = station_metres(row.loading_station);
+	const dumping = [station_metres(row.station_start), station_metres(row.station_end)].filter((m) => m !== null);
+	if (loading === null || !dumping.length) {
+		row.hauling_distance_km = 0;
+		row.truck_speed_kmh = 0;
+		return;
+	}
+	const middle = dumping.reduce((sum, m) => sum + m, 0) / dumping.length;
+	row.hauling_distance_km = flt((Math.abs(middle - loading) * 2) / 1000 + 2 * flt(row.offset_km), 3);
+	row.truck_speed_kmh = truck_speed(row.hauling_distance_km);
+	const trip_hr = row.hauling_distance_km / row.truck_speed_kmh + flt(row.load_unload_hr);
+	if (trip_hr) row.standard_output = flt(flt(row.truck_capacity_m3) / trip_hr, 4);
+}
+
+// Availability and utilization belong to the machine, not to each task it worked on: every row
+// of one plate gets the machine's figures (mirrors _set_machine_availability).
+function machine_key(row, extra_key) {
+	const plate = String(row.plate_no || row.plate_number || "").trim();
+	if (!plate) return `row:${row.name || row.idx || Math.random()}`;
+	return `${extra_key ? extra_key(row) : ""}|${plate}`;
+}
+
+function set_machine_availability(rows, availability_field, extra_key) {
+	const groups = {};
+	(rows || []).forEach((row) => {
+		const key = machine_key(row, extra_key);
+		(groups[key] = groups[key] || []).push(row);
+	});
+	Object.values(groups).forEach((group) => {
+		const sum = (field) => group.reduce((total, row) => total + flt(row[field]), 0);
+		const values = machinery_availability_values({
+			planned_hour: Math.max(...group.map((row) => flt(row.planned_hour))),
+			duration_hr: sum("duration_hr"),
+			operating_hr: sum("operating_hr"),
+			idle_hr: sum("idle_hr"),
+			mobilization_hr: sum("mobilization_hr"),
+		});
+		group.forEach((row) => {
+			row[availability_field] = values.availability_master_pct;
+			row.utilization_pct = values.utilization_pct;
+			row.performance_pct = values.performance_pct;
+			if (availability_field === "availability_master_pct") {
+				row.availability_resource_pct = values.availability_resource_pct;
+			}
+		});
+	});
+}
+
+function calc_machinery_evaluation_row(row, frm) {
+	apply_hauling(row, row.activity || (row.task && frm && frm.doc ? task_subject(frm, row.task) : ""));
 	const duration = machinery_duration(row);
 	const oid = String(row.oid || "");
 	row.duration_hr = duration;
@@ -1708,7 +1885,7 @@ function calc_machinery_evaluation_row(row) {
 function recalc_machinery_evaluation_row(frm, cdt, cdn) {
 	const row = current_row(frm, cdt, cdn);
 	if (!row) return;
-	calc_machinery_evaluation_row(row);
+	calc_machinery_evaluation_row(row, frm);
 	refresh_child_row(frm, cdt, cdn);
 	recalculate_all(frm);
 }
@@ -1762,6 +1939,7 @@ function recalc_sub_work_evaluation_row(frm, cdt, cdn) {
 
 function sub_work_evaluation_report_rows(rows) {
 	const report = (rows || []).map((row) => Object.assign({}, row));
+	set_machine_availability(report, "availability_pct", (row) => row.subcontractor || "");
 	if (!report.length) return report;
 	const machine_numbers = {};
 	let machine_index = 0;
@@ -2217,10 +2395,7 @@ function machinery_activity_description(row, frm) {
 	// Idle / Down rows show the status with the reason code ("Down / RP"), so a code is
 	// never read without knowing whether it is an idle or a down reason.
 	if (oid && oid !== "Operational") return machinery_oid_label(row);
-	const subject = row.activity || (row.task ? task_subject(frm, row.task) : "");
-	if (!row.operation) return subject;
-	const operation = frappe.utils.get_link_title("Work Operation Item", row.operation) || row.operation;
-	return subject ? `${subject} – ${operation}` : operation;
+	return row.activity || (row.task ? task_subject(frm, row.task) : "");
 }
 
 function machinery_oid_label(row) {
@@ -2231,11 +2406,8 @@ function machinery_oid_label(row) {
 }
 
 function machinery_evaluation_report_rows(rows) {
-	const report = (rows || []).map((row) => {
-		const prepared = Object.assign({}, row);
-		Object.assign(prepared, machinery_availability_values(prepared));
-		return prepared;
-	});
+	const report = (rows || []).map((row) => Object.assign({}, row));
+	set_machine_availability(report, "availability_master_pct");
 	if (!report.length) return report;
 	const machine_numbers = {};
 	let machine_index = 0;
@@ -2464,8 +2636,10 @@ function calculate_source_rows(frm) {
 	(frm.doc.daily_structure_income || []).forEach(calc_structure_income_row);
 	(frm.doc.daily_structure_income_sub || []).forEach(calc_structure_income_sub_row);
 	(frm.doc.daily_progress || []).forEach(calc_progress_row);
-	(frm.doc.daily_machinery_evaluation || []).forEach(calc_machinery_evaluation_row);
+	(frm.doc.daily_machinery_evaluation || []).forEach((row) => calc_machinery_evaluation_row(row, frm));
 	(frm.doc.daily_sub_work_evaluation || []).forEach(calc_sub_work_evaluation_row);
+	set_machine_availability(frm.doc.daily_machinery_evaluation, "availability_master_pct");
+	set_machine_availability(frm.doc.daily_sub_work_evaluation, "availability_pct", (row) => row.subcontractor || "");
 	build_sub_income_from_sub_work_evaluation(frm);
 	build_oid_rows(frm);
 	merge_oid_hours_into_equipment(frm);
@@ -3445,7 +3619,8 @@ function render_table_html(frm) {
 		if (!field) return;
 		const rows = layout.table === "detail_expense" ? detail_expense_report_rows(frm) : frm.doc[layout.table] || [];
 		const prepared_rows = typeof layout.prepare === "function" ? layout.prepare(rows, frm) : rows;
-		set_html_content(field, table_html(layout, prepared_rows, frm));
+		const shown = typeof layout.adapt === "function" ? layout.adapt(layout, prepared_rows) : layout;
+		set_html_content(field, table_html(shown, prepared_rows, frm));
 	});
 }
 
@@ -3474,7 +3649,13 @@ function table_merge_key(layout, row) {
 function table_merge_plan(layout, rows) {
 	const plan = (rows || []).map(() => ({ spans: {} }));
 	if (!layout.merge) return plan;
-	const columns = layout.merge.columns || [];
+	// tail_columns count from the end of the row (3 = third last), so they stay on the same
+	// field when columns are added in front of them.
+	const width = (layout.fields || []).length;
+	const columns = [
+		...(layout.merge.columns || []),
+		...(layout.merge.tail_columns || []).map((offset) => width - offset),
+	];
 	const keys = (rows || []).map((row) => table_merge_key(layout, row));
 	let index = 0;
 	while (index < keys.length) {

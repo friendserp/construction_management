@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+import re
 from datetime import time as datetime_time
 
 import frappe
@@ -10,7 +11,6 @@ from frappe.model.document import Document
 from frappe.utils import cint, date_diff, flt, getdate
 
 from construction_management.construction_management.doctype.work_operation.work_operation import (
-	get_operation_row,
 	resolve_operation,
 	task_operations,
 )
@@ -143,9 +143,9 @@ class DailyMonitoring(Document):
 		report_date = getdate(self.report_date)
 		if report_date < getdate(wp.start_date) or report_date > getdate(wp.end_date):
 			frappe.throw(
-				_("Report Date {0} is outside the selected Weekly Plan window {1} to {2}.").format(
-					self.report_date, wp.start_date, wp.end_date
-				)
+				_(
+					"Report Date {0} is outside the selected Weekly Plan {1} ({2} to {3}). Select the Weekly Plan of this date, or clear the Weekly Plan field if there is none."
+				).format(self.report_date, self.weekly_plan, wp.start_date, wp.end_date)
 			)
 
 
@@ -883,41 +883,139 @@ def _build_sub_income_from_sub_work_evaluation(doc):
 
 
 def _apply_work_operation(row, operations):
-	"""XL-1: a Work Evaluation row on a pay item that is split into operations must name its
-	operation (picked automatically when one operation of the pay item uses this machine
-	type). The operation gives the price share and the default standard output."""
-	if row.get("operation"):
-		operation = next(
-			(op for rows in operations.values() for op in rows if op.name == row.operation), None
-		) or get_operation_row(row.operation)
-		if not operation:
-			frappe.throw(_("Operation {0} in Work Evaluation row {1} does not exist.").format(row.operation, row.idx))
-		if row.get("task") and row.task != operation.task:
-			frappe.throw(
-				_("Operation {0} in Work Evaluation row {1} belongs to pay item {2}, not {3}.").format(
-					operation.operation_name, row.idx, operation.task, row.task
-				)
-			)
-		row.task = operation.task
-	elif row.get("task") and operations.get(row.task):
-		operation = resolve_operation(operations, row.task, row.get("machinery"))
-		if operation is None:
-			frappe.throw(
-				_(
-					"Pay item {0} is split into operations ({1}). Select the operation {2} worked on in Work Evaluation row {3}."
-				).format(
-					row.task,
-					", ".join(op.operation_name for op in operations[row.task]),
-					row.get("machinery") or _("the machine"),
-					row.idx,
-				)
-			)
-		row.operation = operation.name
-	else:
+	"""XL-1: when the row's pay item is split into operations, this machine type's operation
+	gives the price share and the default standard output. There is no operation to pick on the
+	row: the task decides. A machine with no operation on the pay item keeps its price share
+	(the whole unit rate by default)."""
+	if not (row.get("task") and operations.get(row.task)):
+		return
+	operation = resolve_operation(operations, row.task, row.get("machinery"))
+	if operation is None:
 		return
 	row.price_share = flt(operation.price_share)
 	if not flt(row.get("standard_output")):
 		row.standard_output = flt(operation.standard_output)
+
+
+# Dump trucks (Excel "Basic Eva.", D/Truck rows): the standard output is worked out per trip
+# from the hauling distance instead of being a fixed number.
+#   distance (km)   = |middle of the dumping section - loading station| x 2 / 1000 + 2 x offset
+#   speed (km/hr)   = 5 under 3 km, 10 under 10 km, else 15
+#   standard output = capacity / (distance / speed + load and unload time)
+TRUCK_CAPACITY_KEYWORDS = (
+	("backfill", 10),
+	("masonry", 8),
+	("cut to fill", 8.4),
+	("borrow", 8.4),
+	("pipe", 6),
+	("rcp", 8),
+)
+TRUCK_DEFAULT_CAPACITY = 12
+HAULING_FIELDS = (
+	"loading_station",
+	"offset_km",
+	"hauling_distance_km",
+	"truck_speed_kmh",
+	"load_unload_hr",
+	"truck_capacity_m3",
+)
+TRUCK_LOAD_UNLOAD_HR = 0.15
+TRUCK_PIPE_LOAD_UNLOAD_HR = 1.5
+
+
+def is_dump_truck(machinery):
+	value = (machinery or "").lower()
+	return "dump" in value or "d/truck" in value
+
+
+def station_metres(value):
+	"""A station in metres: "128+000" -> 128000, "128+450.5" -> 128450.5, "128000" -> 128000.
+	None when the value is empty or not a station."""
+	text = re.sub(r"[^0-9+.]", "", str(value or ""))
+	if not text or not re.search(r"\d", text):
+		return None
+	if "+" in text:
+		km, _sep, metres = text.partition("+")
+		return flt(km) * 1000 + flt(metres.replace("+", ""))
+	return flt(text)
+
+
+def truck_speed(distance_km):
+	if distance_km < 3:
+		return 5
+	if distance_km < 10:
+		return 10
+	return 15
+
+
+def truck_capacity_for(activity):
+	value = (activity or "").lower()
+	for keyword, capacity in TRUCK_CAPACITY_KEYWORDS:
+		if keyword in value:
+			return capacity
+	return TRUCK_DEFAULT_CAPACITY
+
+
+def truck_load_unload_for(activity):
+	return TRUCK_PIPE_LOAD_UNLOAD_HR if "pipe" in (activity or "").lower() else TRUCK_LOAD_UNLOAD_HR
+
+
+def _apply_hauling(row, activity=None):
+	"""Dump truck rows: hauling distance, speed and the standard output per hour. Capacity and
+	load + unload time default from the activity and can be typed. Other machines: cleared."""
+	row.is_dump_truck = 1 if is_dump_truck(row.get("machinery")) else 0
+	if not row.is_dump_truck:
+		for fieldname in HAULING_FIELDS:
+			setattr(row, fieldname, None)
+		return
+	if not flt(row.get("truck_capacity_m3")):
+		row.truck_capacity_m3 = truck_capacity_for(activity)
+	if not flt(row.get("load_unload_hr")):
+		row.load_unload_hr = truck_load_unload_for(activity)
+	loading = station_metres(row.get("loading_station"))
+	dumping = [station_metres(row.get("station_start")), station_metres(row.get("station_end"))]
+	dumping = [metres for metres in dumping if metres is not None]
+	if loading is None or not dumping:
+		row.hauling_distance_km = 0
+		row.truck_speed_kmh = 0
+		return
+	middle = sum(dumping) / len(dumping)
+	row.hauling_distance_km = flt(abs(middle - loading) * 2 / 1000 + 2 * flt(row.get("offset_km")), 3)
+	row.truck_speed_kmh = truck_speed(row.hauling_distance_km)
+	trip_hr = row.hauling_distance_km / row.truck_speed_kmh + flt(row.load_unload_hr)
+	if trip_hr:
+		row.standard_output = flt(flt(row.truck_capacity_m3) / trip_hr, 4)
+
+
+def _machine_key(row, extra_key=None):
+	plate = str(row.get("plate_no") or row.get("plate_number") or "").strip()
+	if not plate:
+		return f"row:{row.get('name') or row.get('idx') or id(row)}"
+	return f"{extra_key(row) if extra_key else ''}|{plate}"
+
+
+def _set_machine_availability(rows, availability_field="availability_master_pct", extra_key=None):
+	"""Availability and utilization belong to the machine, not to each task it worked on: every
+	row of one plate gets the machine's figures for the day (hours summed over its rows, planned
+	hours = the machine's planned hours, else the hours it was on site)."""
+	groups = {}
+	for row in rows or []:
+		groups.setdefault(_machine_key(row, extra_key), []).append(row)
+	for group in groups.values():
+		duration = sum(flt(row.get("duration_hr")) for row in group)
+		total = frappe._dict(
+			planned_hour=max(flt(row.get("planned_hour")) for row in group),
+			operating_hr=sum(flt(row.get("operating_hr")) for row in group),
+			idle_hr=sum(flt(row.get("idle_hr")) for row in group),
+			mobilization_hr=sum(flt(row.get("mobilization_hr")) for row in group),
+		)
+		values = _machinery_availability_values(total, duration)
+		for row in group:
+			setattr(row, availability_field, values["availability_master_pct"])
+			row.utilization_pct = values["utilization_pct"]
+			row.performance_pct = values["performance_pct"]
+			if availability_field == "availability_master_pct":
+				row.availability_resource_pct = values["availability_resource_pct"]
 
 
 def _prepare_machinery_evaluation_row(doc, row, operations=None):
@@ -930,8 +1028,6 @@ def _prepare_machinery_evaluation_row(doc, row, operations=None):
 		frappe.throw(_("Invalid OID {0} in Machinery Evaluation row {1}.").format(oid, row.idx))
 	if oid != "Operational" and row.get("task"):
 		row.task = None
-	if oid != "Operational":
-		row.operation = None
 	_apply_work_operation(row, operations or {})
 	if oid == "Operational" and not row.get("task"):
 		frappe.throw(_("Task is mandatory for Operational Machinery Evaluation row {0}.").format(row.idx))
@@ -945,6 +1041,7 @@ def _prepare_machinery_evaluation_row(doc, row, operations=None):
 			row.unit = task_meta.get("custom_unit")
 		if row.get("price_share") in (None, ""):
 			row.price_share = task_meta.get("custom_unit_rate")
+	_apply_hauling(row, task_meta.get("subject") if row.get("task") else None)
 	if row.get("plate_no"):
 		if not frappe.db.exists("Equipment Master", row.plate_no):
 			frappe.throw(_("Plate Number {0} is not available in Equipment Master.").format(row.plate_no))
@@ -1108,6 +1205,10 @@ def _calculate_source_rows(doc):
 			if row.get("price_share") in (None, ""):
 				row.price_share = task_meta.get("custom_unit_rate")
 		_calculate_sub_work_evaluation_row(row)
+	_set_machine_availability(doc.daily_machinery_evaluation, "availability_master_pct")
+	_set_machine_availability(
+		doc.get("daily_sub_work_evaluation"), "availability_pct", lambda row: row.get("subcontractor") or ""
+	)
 	_build_oid_rows(doc)
 	_merge_oid_hours_into_equipment(doc)
 	_build_physical_progress_from_machinery_evaluation(doc)
@@ -2349,7 +2450,9 @@ def _set_project_value(values, fieldname, value):
 
 
 @frappe.whitelist()
-def get_project_defaults(project=None):
+def get_project_defaults(project=None, report_date=None):
+	"""Header values from the project and its plans. The Weekly Plan is only the one whose window
+	covers `report_date` (none without a date): the latest plan of the project usually doesn't."""
 	if not project:
 		return {}
 
@@ -2398,7 +2501,7 @@ def get_project_defaults(project=None):
 		project,
 		["name", "operational_plan", "master_plan", "consultant", "client"],
 	)
-	weekly = _project_row("Weekly Plan", project, ["name", "monthly_plan", "consultant", "client"])
+	weekly = _weekly_plan_for_date(project, report_date)
 
 	_set_project_value(values, "master_plan", monthly.get("master_plan") or operational.get("project_calendar") or master.get("name"))
 	_set_project_value(values, "operational_plan", monthly.get("operational_plan") or operational.get("name"))
@@ -2413,16 +2516,24 @@ def get_project_defaults(project=None):
 	tasks = frappe.get_all(
 		"Task",
 		filters={"project": project, "docstatus": ("!=", 2)},
-		fields=["custom_contract_qty", "custom_contract_amount"],
+		fields=["custom_contract_amount"],
 		ignore_permissions=True,
 	)
-	contract_qty = flt(sum(flt(row.get("custom_contract_qty")) for row in tasks), 4)
 	task_contract_amount = flt(sum(flt(row.get("custom_contract_amount")) for row in tasks), 2)
-	values["contract_qty"] = contract_qty
 	if not flt(values.get("contract_amount")):
 		_set_project_value(values, "contract_amount", task_contract_amount)
 
 	return values
+
+
+def _weekly_plan_for_date(project, report_date):
+	"""The project's Weekly Plan covering report_date, with the fields the doctype has."""
+	found = find_weekly_plan_for_date(project, report_date) if report_date else None
+	if not found:
+		return frappe._dict()
+	meta = frappe.get_meta("Weekly Plan")
+	fields = ["name"] + [f for f in ("monthly_plan", "consultant", "client") if meta.has_field(f)]
+	return frappe.db.get_value("Weekly Plan", found["name"], fields, as_dict=True) or frappe._dict()
 
 
 @frappe.whitelist()
@@ -2528,7 +2639,8 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 		)
 
 	# Work Evaluation: one Operational row per machine and task, with the day's planned
-	# hours, the standard output and the price share of the machine's operation (XL-1). The site adds start /
+	# hours, the standard output and the price share of the machine type's operation (XL-1).
+	# The site adds start /
 	# end time, OID status and actual qty; OID, Equipment hours and Physical Progress follow.
 	evaluation = []
 	equipment = {}
@@ -2548,11 +2660,8 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 			"standard_output": flt(item.get("standard")),
 			"actual_qty": 0,
 		}
-		if item.get("operation"):
-			row["operation"] = item["operation"]
+		if item.get("operation") or flt(item.get("price_share")):
 			row["price_share"] = flt(item.get("price_share"))
-		elif flt(item.get("price_share")):
-			row["price_share"] = flt(item["price_share"])
 		evaluation.append(row)
 		# Equipment Expense: only the machine and its rental rate. Hours come from OID on save.
 		if plate_no and plate_no not in equipment:
@@ -2615,3 +2724,83 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 		"fuel": [],
 		"subcontract": [],
 	}
+
+
+# Work Evaluation pick lists: only the machines located at the report's project
+# (Equipment Master.location is the project).
+EQUIPMENT_TEXT_FIELDS = (
+	"equipment_name",
+	"equipment_category",
+	"equipment_sub_category",
+	"plate_number",
+	"make",
+	"model",
+)
+
+
+def _project_equipment(project):
+	"""Equipment Master rows located at the project, each with the Machinery type it maps to."""
+	if not project:
+		return []
+	rows = frappe.get_all(
+		"Equipment Master",
+		filters={"location": project},
+		fields=["name", *EQUIPMENT_TEXT_FIELDS],
+		order_by="plate_number asc, name asc",
+	)
+	names = frappe.get_all("Machinery", pluck="name")
+	by_length = sorted((name for name in names if name), key=len, reverse=True)
+	for row in rows:
+		text = " ".join(str(row.get(field) or "") for field in EQUIPMENT_TEXT_FIELDS).lower()
+		row.machinery = next((name for name in names if name and name.lower() == text), None) or next(
+			(name for name in by_length if name.lower() in text), None
+		)
+	return rows
+
+
+def _query_filters(filters):
+	return frappe.parse_json(filters) if isinstance(filters, str) else (filters or {})
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def machinery_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Machinery types that have equipment located at the project."""
+	project = _query_filters(filters).get("project")
+	types = sorted({row.machinery for row in _project_equipment(project) if row.machinery})
+	txt = (txt or "").lower()
+	types = [name for name in types if txt in name.lower()]
+	return [[name] for name in types[cint(start) : cint(start) + cint(page_len)]]
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def equipment_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Equipment located at the project, of the row's Machinery type when one is set."""
+	filters = _query_filters(filters)
+	machinery = filters.get("machinery")
+	txt = (txt or "").lower()
+	rows = [
+		row
+		for row in _project_equipment(filters.get("project"))
+		if (not machinery or row.machinery == machinery)
+		and (
+			not txt
+			or any(
+				txt in str(row.get(field) or "").lower() for field in ("name", "plate_number", "equipment_name")
+			)
+		)
+	]
+	return [
+		[row.name, row.plate_number or "", row.equipment_name or ""]
+		for row in rows[cint(start) : cint(start) + cint(page_len)]
+	]
+
+
+@frappe.whitelist()
+def plate_machinery(plate_no=None):
+	"""The Machinery type of an Equipment Master record (by its name, category and model)."""
+	if not plate_no or not frappe.db.exists("Equipment Master", plate_no):
+		return None
+	frappe.has_permission("Equipment Master", "read", plate_no, throw=True)
+	return _equipment_defaults(plate_no).get("equipment")

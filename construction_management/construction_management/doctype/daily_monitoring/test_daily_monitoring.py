@@ -16,6 +16,12 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	_build_payment_vs_accomplishment,
 	_build_plan_vs_accomplishment,
 	_apply_work_operation,
+	_apply_hauling,
+	_project_equipment,
+	_set_machine_availability,
+	station_metres,
+	truck_capacity_for,
+	truck_speed,
 	_ipc_certified_by_bill,
 	_build_physical_progress_from_machinery_evaluation,
 	executed_equivalent_qty,
@@ -796,7 +802,8 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertAlmostEqual(executed_equivalent_qty(row(actual_qty=195, price_share=66.11), 195), 66.11)
 
 	def test_work_operation_sets_price_share(self):
-		"""XL-1: the operation (named, or found by machine type) gives price share and std output."""
+		"""XL-1: the task decides: the operation of the row's machine type gives price share and
+		std output. A machine with no operation on the pay item keeps its price share."""
 		ops = {
 			"T1": [
 				frappe._dict(name="OP-1", task="T1", operation_name="Grading", machinery="Grader",
@@ -807,16 +814,88 @@ class TestDailyMonitoring(FrappeTestCase):
 		}
 		grader = frappe._dict(idx=1, task="T1", machinery="Grader", price_share=10)
 		_apply_work_operation(grader, ops)
-		self.assertEqual((grader.operation, grader.price_share, grader.standard_output), ("OP-1", 7.5, 120))
-		roller = frappe._dict(idx=2, task=None, machinery="Roller", operation="OP-2", price_share=10)
+		self.assertEqual((grader.price_share, grader.standard_output), (7.5, 120))
+		self.assertNotIn("operation", grader)
+		roller = frappe._dict(idx=2, task="T1", machinery="Roller", price_share=10, standard_output=4)
 		_apply_work_operation(roller, ops)
-		self.assertEqual((roller.task, roller.price_share), ("T1", 0))
-		loader = frappe._dict(idx=3, task="T1", machinery="Loader")
-		with self.assertRaises(frappe.ValidationError):
-			_apply_work_operation(loader, ops)
+		self.assertEqual((roller.price_share, roller.standard_output), (0, 4))
+		loader = frappe._dict(idx=3, task="T1", machinery="Loader", price_share=10)
+		_apply_work_operation(loader, ops)  # no operation for loaders: no error, share kept
+		self.assertEqual(loader.price_share, 10)
 		plain = frappe._dict(idx=4, task="T9", machinery="Loader", price_share=None)
 		_apply_work_operation(plain, ops)
 		self.assertIsNone(plain.price_share)  # no operations: the task rate is applied later
+
+	def test_station_metres(self):
+		self.assertEqual(station_metres("128+000"), 128000)
+		self.assertEqual(station_metres("km 128+450.5"), 128450.5)
+		self.assertEqual(station_metres("129500"), 129500)
+		self.assertIsNone(station_metres(""))
+		self.assertIsNone(station_metres(None))
+
+	def test_dump_truck_standard_output_from_hauling(self):
+		"""Excel D/Truck rows: loading at 128+000, dumping 129+000 to 130+000 -> 3 km round trip,
+		10 km/hr, 0.15 hr L+UL, 12 m3 -> 12 / (3 / 10 + 0.15) = 26.67 m3/hr."""
+		row = frappe._dict(machinery="Dump Truck", loading_station="128+000", station_start="129+000",
+			station_end="130+000", standard_output=50)
+		_apply_hauling(row, "Common excavation")
+		self.assertEqual(row.is_dump_truck, 1)
+		self.assertEqual((row.hauling_distance_km, row.truck_speed_kmh), (3.0, 10))
+		self.assertEqual((row.truck_capacity_m3, row.load_unload_hr), (12, 0.15))
+		self.assertAlmostEqual(row.standard_output, 26.6667, places=3)
+		# Offset adds both ways; capacity and L+UL time follow the activity unless typed.
+		pipe = frappe._dict(machinery="Dump Truck", loading_station="100+000", station_start="100+500",
+			offset_km=0.5)
+		_apply_hauling(pipe, "Pipe culvert supply")
+		self.assertEqual((pipe.hauling_distance_km, pipe.truck_speed_kmh), (2.0, 5))
+		self.assertEqual((pipe.truck_capacity_m3, pipe.load_unload_hr), (6, 1.5))
+		self.assertAlmostEqual(pipe.standard_output, 6 / (2 / 5 + 1.5), places=3)
+		self.assertEqual(truck_capacity_for("Backfill with selected material"), 10)
+		self.assertEqual(truck_speed(12), 15)
+		# No loading station: the typed standard output stays.
+		typed = frappe._dict(machinery="Dump Truck", station_start="1+000", standard_output=30)
+		_apply_hauling(typed, "")
+		self.assertEqual((typed.hauling_distance_km, typed.standard_output), (0, 30))
+		# Other machines carry no hauling values.
+		dozer = frappe._dict(
+			machinery="Dozer", loading_station="1+000", truck_capacity_m3=12, standard_output=80
+		)
+		_apply_hauling(dozer, "")
+		self.assertEqual(
+			(dozer.is_dump_truck, dozer.loading_station, dozer.truck_capacity_m3, dozer.standard_output),
+			(0, None, None, 80),
+		)
+
+	def test_availability_and_utilization_are_per_machine(self):
+		"""A machine on two tasks gets one availability / utilization for the day."""
+		rows = [
+			frappe._dict(name="a", plate_no="EQ-1", machinery="Grader", oid="Operational", planned_hour=8,
+				start_time="07:00:00", end_time="10:00:00"),
+			frappe._dict(name="b", plate_no="EQ-1", machinery="Grader", oid="Operational", planned_hour=8,
+				start_time="10:00:00", end_time="13:00:00"),
+			frappe._dict(name="c", plate_no="EQ-1", machinery="Grader", oid="Idle", idle_reason="OP",
+				planned_hour=8, start_time="13:00:00", end_time="15:00:00"),
+			frappe._dict(name="d", plate_no="EQ-2", machinery="Dozer", oid="Operational", planned_hour=8,
+				start_time="07:00:00", end_time="11:00:00"),
+		]
+		for row in rows:
+			_calculate_machinery_evaluation_row(row)
+		_set_machine_availability(rows, "availability_master_pct")
+		# EQ-1: available 8 of 8 planned hours, operating 6 of 8 available.
+		for row in rows[:3]:
+			self.assertEqual((row.availability_master_pct, row.utilization_pct), (100.0, 75.0))
+		self.assertEqual((rows[3].availability_master_pct, rows[3].utilization_pct), (50.0, 100.0))
+
+	def test_project_equipment_filters_by_location(self):
+		equipment = [
+			frappe._dict(name="EQ-1", equipment_name="Dump Truck Sino", plate_number="3-12345"),
+			frappe._dict(name="EQ-2", equipment_name="Motor Grader", plate_number="3-555"),
+		]
+		with patch("frappe.get_all", side_effect=[equipment, ["Dump Truck", "Grader", "Dozer"]]) as get_all:
+			rows = _project_equipment("P1")
+		self.assertEqual(get_all.call_args_list[0].kwargs["filters"], {"location": "P1"})
+		self.assertEqual([row.machinery for row in rows], ["Dump Truck", "Grader"])
+		self.assertEqual(_project_equipment(None), [])
 
 	def test_planned_machines_take_their_operation_share(self):
 		"""XL-1: Load Planned Day gives each machine its operation's price share."""
