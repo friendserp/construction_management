@@ -998,13 +998,17 @@ function current_row(frm, cdt, cdn) {
 }
 
 function refresh_child_row(frm, cdt, cdn) {
-	const field = frm.fields_dict && frm.fields_dict[cdt];
+	// fields_dict is keyed by the table's fieldname (the row's parentfield), not the child doctype.
+	const row = (locals[cdt] && locals[cdt][cdn]) || {};
+	const parentfield = row.parentfield;
+	if (!parentfield) return;
+	const field = frm.fields_dict && frm.fields_dict[parentfield];
 	const grid = field && field.grid;
 	if (grid && cdn && typeof grid.refresh_row === "function") {
 		grid.refresh_row(cdn);
 		return;
 	}
-	refresh_child_row(frm, cdt, cdn);
+	frm.refresh_field(parentfield);
 }
 
 function set_day_of_week(frm) {
