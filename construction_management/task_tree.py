@@ -8,6 +8,10 @@ first. ``BOQTask`` and ``delete_task_tree`` fix that.
 A pay item with a Work Operation shows its operations as child rows (``OPERATION_PREFIX`` + the
 Work Operation Item name). They are display rows only: group and project totals add up tasks, never
 operations. Task Subject is a Small Text (``ensure_task_subject_text``) so long BOQ descriptions fit.
+
+The BOQ order is the nested-set order (``lft``): the tree, the Weekly Plan picker, Daily Monitoring
+and the IPC all list tasks by ``lft``. ``move_task`` (drag and drop in the tree) changes it by
+renumbering ``lft`` / ``rgt`` inside the moved task's top-level tree.
 """
 
 import frappe
@@ -248,6 +252,12 @@ def get_boq_tree_nodes(
 	)
 	if not nodes:
 		return []
+	positions = dict(
+		frappe.get_all(
+			"Task", filters={"name": ["in", [n.get("value") for n in nodes]]}, fields=["name", "lft"], as_list=True
+		)
+	)
+	nodes.sort(key=lambda node: (positions.get(node.get("value")) or 0, node.get("value") or ""))
 
 	names = [node.get("value") for node in nodes if node.get("value")]
 	detail_rows = frappe.get_all(
@@ -332,6 +342,131 @@ def get_boq_tree_nodes(
 			)
 
 	return nodes
+
+
+@frappe.whitelist(methods=["POST"])
+def move_task(task: str, target: str, position: str = "before"):
+	"""Drag and drop in the tree: put ``task`` before / after ``target`` (same parent as the
+	target) or ``inside`` it (last child of a group). Siblings keep their order otherwise."""
+	if position not in ("before", "after", "inside"):
+		frappe.throw(_("Unknown position {0}.").format(position))
+	if task == target or task.startswith(OPERATION_PREFIX) or target.startswith(OPERATION_PREFIX):
+		frappe.throw(_("Only tasks can be moved."))
+	frappe.has_permission("Task", "write", task, throw=True)
+	moved = frappe.db.get_value("Task", task, ["name", "parent_task", "project", "lft", "rgt"], as_dict=True)
+	dest = frappe.db.get_value("Task", target, ["name", "parent_task", "project", "is_group", "lft", "rgt"], as_dict=True)
+	if not moved or not dest:
+		frappe.throw(_("Task not found."))
+	if (moved.project or "") != (dest.project or ""):
+		frappe.throw(_("A task can only be moved within its own project."))
+	if moved.lft <= dest.lft and dest.rgt <= moved.rgt:
+		frappe.throw(_("A task cannot be moved under itself."))
+	if position == "inside" and not cint(dest.is_group):
+		frappe.throw(_("{0} is not a group. Drop on a group to move a task into it.").format(target))
+	new_parent = dest.name if position == "inside" else (dest.parent_task or "")
+	if new_parent and not cint(frappe.db.get_value("Task", new_parent, "is_group")):
+		frappe.throw(_("{0} is not a group.").format(new_parent))
+
+	if (moved.parent_task or "") != new_parent:
+		doc = frappe.get_doc("Task", task)
+		doc.parent_task = new_parent or None
+		doc.save()
+
+	siblings = frappe.get_all(
+		"Task",
+		filters={"parent_task": new_parent} if new_parent else {"parent_task": ["in", ["", None]], "project": moved.project},
+		fields=["name"],
+		order_by="lft asc",
+		pluck="name",
+	)
+	order = [name for name in siblings if name != task]
+	if position == "inside":
+		order.append(task)
+	else:
+		index = order.index(target) if target in order else len(order)
+		order.insert(index + (1 if position == "after" else 0), task)
+	if new_parent:
+		_renumber_subtree(_top_task(new_parent), {new_parent: order})
+	else:
+		_renumber_roots(order)
+	return {"parent": new_parent, "order": order}
+
+
+def _top_task(name):
+	seen = set()
+	while name and name not in seen:
+		seen.add(name)
+		parent = frappe.db.get_value("Task", name, "parent_task")
+		if not parent:
+			return name
+		name = parent
+	return name
+
+
+def _renumber_subtree(root, wanted, start=None):
+	"""Give the tree under ``root`` new lft / rgt in depth-first order, with the children of the
+	parents in ``wanted`` in the given order (the others keep theirs). The numbers stay inside the
+	root's own range, so no other tree of the Task table is touched."""
+	root_row = frappe.db.get_value("Task", root, ["lft", "rgt"], as_dict=True)
+	if not root_row:
+		return start
+	rows = frappe.get_all(
+		"Task",
+		filters={"lft": [">=", root_row.lft], "rgt": ["<=", root_row.rgt]},
+		fields=["name", "parent_task", "lft", "rgt"],
+		order_by="lft asc",
+	)
+	children = {}
+	for row in rows:
+		children.setdefault(row.parent_task or "", []).append(row.name)
+	for parent, order in wanted.items():
+		current = children.get(parent) or []
+		children[parent] = [n for n in order if n in current] + [n for n in current if n not in order]
+	old = {row.name: (row.lft, row.rgt) for row in rows}
+	counter = [root_row.lft if start is None else start]
+	new = {}
+
+	def walk(name):
+		left = counter[0]
+		counter[0] += 1
+		for child in children.get(name) or []:
+			walk(child)
+		new[name] = (left, counter[0])
+		counter[0] += 1
+
+	walk(root)
+	for name, (lft, rgt) in new.items():
+		if old.get(name) != (lft, rgt):
+			frappe.db.set_value("Task", name, {"lft": lft, "rgt": rgt}, update_modified=False)
+	return counter[0]
+
+
+def _renumber_roots(order):
+	"""Top-level tasks of a project: reuse their own lft ranges (sorted), filled in the new order."""
+	rows = frappe.get_all("Task", filters={"name": ["in", order]}, fields=["name", "lft", "rgt"], order_by="lft asc")
+	ranges = [(row.lft, row.rgt) for row in rows]
+	sizes = {row.name: row.rgt - row.lft + 1 for row in rows}
+	if not ranges:
+		return
+	# the ranges of one project's roots are usually adjacent; only then can they be shuffled safely
+	if any(ranges[i][1] + 1 != ranges[i + 1][0] for i in range(len(ranges) - 1)):
+		frappe.throw(_("The top-level tasks of this project are not next to each other in the task tree, so they cannot be reordered. Move tasks inside a group instead."))
+	start = ranges[0][0]
+	# park the subtrees far away first so the renumbering never collides
+	offset = (frappe.db.sql("select max(rgt) from tabTask")[0][0] or 0) + 1
+	frappe.db.sql(
+		"update tabTask set lft = lft + %(o)s, rgt = rgt + %(o)s where lft >= %(a)s and rgt <= %(b)s",
+		{"o": offset, "a": ranges[0][0], "b": ranges[-1][1]},
+	)
+	for name in order:
+		lft = frappe.db.get_value("Task", name, "lft")
+		shift = start - lft
+		rgt = lft + sizes[name] - 1
+		frappe.db.sql(
+			"update tabTask set lft = lft + %(s)s, rgt = rgt + %(s)s where lft >= %(a)s and rgt <= %(b)s",
+			{"s": shift, "a": lft, "b": rgt},
+		)
+		start += sizes[name]
 
 
 def _is_pay_item(name):

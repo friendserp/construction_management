@@ -56,7 +56,16 @@ function with_hauling_columns(layout, rows) {
 			return typeof value === "number" ? format_num(value, fieldname === "hauling_distance_km" ? 3 : 2) : value || "";
 		},
 	});
+	// The hauling columns go in before the last (remarks) column, so merged tail columns in
+	// front of it (availability, utilization) move back by as many columns.
+	const merge = layout.merge && {
+		...layout.merge,
+		tail_columns: (layout.merge.tail_columns || []).map((offset) =>
+			offset > 1 ? offset + HAULING_COLUMNS.length : offset
+		),
+	};
 	return Object.assign({}, layout, {
+		merge,
 		groups: insert(layout.groups, HAULING_COLUMNS.map(() => "Dump Truck Hauling")),
 		columns: insert(layout.columns, HAULING_COLUMNS.map(([label]) => label)),
 		fields: insert(layout.fields, HAULING_COLUMNS.map(([, fieldname]) => truck_cell(fieldname))),
@@ -472,12 +481,40 @@ const TABLE_HTML_LAYOUTS = {
 		fields: ["@index", "equipment", PLATE_FIELD, "previous_operational_hr", "previous_idle_hr", "previous_down_hr", "previous_mobilization_hr", "actual_oh", "total_idle_hr", "total_down_hr", "mobilization_hr", "to_date_operational_hr", "to_date_idle_hr", "to_date_down_hr", "to_date_mobilization_hr", "rental_rate_op", "rental_rate_idle", { compute: equipment_previous_operational_expense }, { compute: equipment_previous_idle_expense }, { compute: equipment_previous_total_expense }, { compute: equipment_current_operational_expense }, { compute: equipment_current_idle_expense }, "total_rental_expense", { compute: equipment_to_date_operational_expense }, { compute: equipment_to_date_idle_expense }, { compute: equipment_to_date_total_expense }, "remarks"],
 		prepare: (rows) => grouped_equipment_rows(rows),
 	},
+	rcp_production_html: {
+		title: "RCP Production Income Amount",
+		table: "daily_rcp_production",
+		groups: ["", "", "", "Quantity", "Quantity", "Quantity", "", "", "Cement", "Cement", "Cement", ""],
+		columns: ["Pipe Type", "Unit", "Total Quantity", "Previous", "This Day", "To-date", "Unit Rate", "Amount", "Sta. Cement Req.", "Actual Consumption", "Discrepancy", "Remark"],
+		fields: ["pipe_type", "unit", "total_qty", "previous_qty", "this_day_qty", "to_date_qty", "unit_rate", "amount", "std_cement", "actual_cement", PCT_FIELD("cement_discrepancy_pct"), "remarks"],
+	},
+	steel_cage_html: {
+		title: "Steel Cage Preparation",
+		table: "daily_steel_cage",
+		groups: ["", "", "", "Quantity", "Quantity", "Quantity", "", "", "Sta. Rebar Req.", "Sta. Rebar Req.", "Actual Rebar Consumption", "Actual Rebar Consumption", "Discrepancy", "Discrepancy", ""],
+		columns: ["Pipe Type", "Outer / Inner", "Total Quantity", "Previous", "This Day", "To-date", "Unit Rate", "Amount", "Rebar Ø8 (Berga)", "Rebar Ø6 (m)", "Rebar Ø8 (Berga)", "Rebar Ø6 (m)", "Rebar Ø8 (%)", "Rebar Ø6 (%)", "Remark"],
+		fields: ["pipe_type", "cage", "total_qty", "previous_qty", "this_day_qty", "to_date_qty", "unit_rate", "amount", "std_rebar8", "std_rebar6", "actual_rebar8", "actual_rebar6", PCT_FIELD("rebar8_discrepancy_pct"), PCT_FIELD("rebar6_discrepancy_pct"), "remarks"],
+	},
+	pipe_summary_html: {
+		title: "Pipe Production Summary",
+		table: "pipe_summary",
+		columns: ["Item No.", "Item Description", "Unit", "Total expected number of pipe", "Previous Pipe produced", "This period Pipe produced", "Todate Pipe produced", "Remaining number of pipe"],
+		fields: ["@index", "pipe_type", "unit", "total_qty", "previous_qty", "this_period_qty", "to_date_qty", "remaining_qty"],
+	},
+	fuel_evaluation_html: {
+		title: "Fuel Evaluation",
+		table: "daily_fuel",
+		groups: ["", "", "", "", "A", "B", "C", "D", "E", "F", "G", "H", ""],
+		columns: ["S. No", "Machine / Vehicle Type", "Plate No", "Reading", "Previous Engine hr. / Km Reading", "Current Engine hr. / Km Reading", "Traveling Km or Operational Hour", "Standard Fuel Rate Lit/Hr. or Km/Lit", "Actual Consumed Fuel (Litre)", "Expected Fuel (Litre)", "Actual Lit/Hr. or Km/Lit", "Fuel Discrepancy %", "Remark"],
+		fields: ["@index", "equipment", PLATE_FIELD, "reading_type", "previous_engine_hr", "current_engine_hr", "traveling_hr", "standard_rate", "actual_fuel", "expected_fuel", "actual_hourly_consumption", PCT_FIELD("fuel_discrepancy_pct"), "remarks"],
+		prepare: (rows) => grouped_equipment_rows(rows, TABLE_HTML_LAYOUTS.fuel_evaluation_html),
+	},
 	fuel_html: {
 		title: "Fuel Cost Summary",
 		table: "daily_fuel",
 		groups: ["", "", "", "", "", "Quantity", "Quantity", "Quantity", "Amount", "Amount", "Amount", "", ""],
 		columns: ["S. No.", "Description", "Plate Number", "Unit", "Unit Price", "Previous", "This Day", "To date", "Previous", "This Day", "To date", "Discrepancy %", "Remark"],
-		fields: ["@index", "equipment", PLATE_FIELD, "unit", "unit_price", "previous_qty", "quantity", "to_date_qty", "previous_amount", "amount", "to_date_amount", "fuel_discrepancy_pct", "remarks"],
+		fields: ["@index", "equipment", PLATE_FIELD, "unit", "unit_price", "previous_qty", "quantity", "to_date_qty", "previous_amount", "amount", "to_date_amount", PCT_FIELD("fuel_discrepancy_pct"), "remarks"],
 		prepare: (rows) => grouped_equipment_rows(rows, TABLE_HTML_LAYOUTS.fuel_html),
 	},
 	manpower_html: {
@@ -832,7 +869,13 @@ frappe.ui.form.on("Daily Monitoring Machinery Evaluation", {
 
 frappe.ui.form.on("Daily Monitoring Sub Work Evaluation", {
 	task: fetch_machinery_evaluation_task_values,
-	plate_no: fetch_machinery_evaluation_plate_values,
+	// the subcontractor's machine and plate are typed, not linked to our masters
+	plate_number(frm, cdt, cdn) {
+		const row = current_row(frm, cdt, cdn);
+		const hours = row && flt(machine_planned_hours(frm, row));
+		if (hours && flt(row.planned_hour) !== hours) frappe.model.set_value(cdt, cdn, "planned_hour", hours);
+		recalculate_all(frm);
+	},
 	oid: recalc_sub_work_evaluation_row,
 	start_time: recalc_sub_work_evaluation_row,
 	end_time: recalc_sub_work_evaluation_row,
@@ -879,8 +922,46 @@ frappe.ui.form.on("Daily Monitoring Equipment", {
 	daily_equipment_remove: recalculate_all,
 });
 
+// RCP production and steel cages (mirrors _calculate_rcp_row / _calculate_steel_cage_row).
+function calc_rcp_row(row) {
+	const this_day = flt(row.this_day_qty);
+	row.to_date_qty = flt(flt(row.previous_qty) + this_day, 4);
+	row.amount = flt(this_day * flt(row.unit_rate), 2);
+	row.std_cement = flt(this_day * flt(row.cement_factor), 4);
+	row.cement_discrepancy_pct = row.std_cement ? pct(flt(row.actual_cement), row.std_cement) : 0;
+}
+
+function calc_steel_cage_row(row) {
+	const this_day = flt(row.this_day_qty);
+	row.to_date_qty = flt(flt(row.previous_qty) + this_day, 4);
+	row.amount = flt(this_day * flt(row.unit_rate), 2);
+	row.std_rebar8 = flt(this_day * flt(row.rebar8_factor), 4);
+	row.std_rebar6 = flt(this_day * flt(row.rebar6_factor), 4);
+	row.rebar8_discrepancy_pct = row.std_rebar8 ? pct(flt(row.actual_rebar8), row.std_rebar8) : 0;
+	row.rebar6_discrepancy_pct = row.std_rebar6 ? pct(flt(row.actual_rebar6), row.std_rebar6) : 0;
+}
+
+function recalc_production_row(frm, cdt, cdn) {
+	const row = current_row(frm, cdt, cdn);
+	if (!row) return;
+	if (cdt === "Daily Monitoring RCP Production") calc_rcp_row(row);
+	else calc_steel_cage_row(row);
+	refresh_child_row(frm, cdt, cdn);
+	render_table_html(frm);
+}
+
+const RCP_EVENTS = {};
+["this_day_qty", "unit_rate", "cement_factor", "actual_cement", "total_qty"].forEach((f) => (RCP_EVENTS[f] = recalc_production_row));
+frappe.ui.form.on("Daily Monitoring RCP Production", RCP_EVENTS);
+const CAGE_EVENTS = {};
+["this_day_qty", "unit_rate", "rebar8_factor", "rebar6_factor", "actual_rebar8", "actual_rebar6", "total_qty"].forEach(
+	(f) => (CAGE_EVENTS[f] = recalc_production_row)
+);
+frappe.ui.form.on("Daily Monitoring Steel Cage", CAGE_EVENTS);
+
 frappe.ui.form.on("Daily Monitoring Fuel", {
 	plate_no: fetch_fuel_values,
+	reading_type: recalc_fuel_row,
 	previous_engine_hr: recalc_fuel_row,
 	current_engine_hr: recalc_fuel_row,
 	traveling_hr: recalc_fuel_row,
@@ -1383,6 +1464,7 @@ function copy_equipment_to_fuel(frm) {
 			row.use_type = source.use_type;
 			row.equipment_group = source.equipment_group;
 			row.subgroup = source.subgroup;
+			set_fuel_defaults(row);
 		}
 	});
 	frm.refresh_field("daily_fuel");
@@ -1658,9 +1740,23 @@ function fetch_equipment_values(frm, cdt, cdn) {
 				equipment.equipment_name ||
 				equipment.plate_number ||
 				row.subgroup;
+			set_fuel_defaults(row);
+			calc_fuel_row(row);
 			refresh_child_row(frm, cdt, cdn);
 		});
 	});
+}
+
+// Litre, and km readings for vehicles and trucks (mirrors _fill_fuel_defaults; the previous
+// reading and standard rate from the last report are filled in on save).
+const FUEL_UOM = "Litre";
+const KM_GROUPS = ["Light Vehicle", "Trucks"];
+
+function set_fuel_defaults(row) {
+	row.unit = row.unit || FUEL_UOM;
+	if (!row.reading_type || (!flt(row.current_engine_hr) && !flt(row.previous_engine_hr))) {
+		row.reading_type = KM_GROUPS.includes(row.equipment_group) ? "Km" : row.reading_type || "Hour";
+	}
 }
 
 function fetch_fuel_values(frm, cdt, cdn) {
@@ -1887,6 +1983,22 @@ function sync_machine_planned_hours(rows, extra_key) {
 	});
 }
 
+// The report tables show all rows of one machine together (in the order the machines first
+// appear), so its availability, utilization and planned hour merge into one cell.
+function group_by_machine(rows, extra_key) {
+	const order = [];
+	const groups = {};
+	(rows || []).forEach((row) => {
+		const key = machine_key(row, extra_key);
+		if (!groups[key]) {
+			groups[key] = [];
+			order.push(key);
+		}
+		groups[key].push(row);
+	});
+	return order.flatMap((key) => groups[key]);
+}
+
 function set_machine_availability(rows, availability_field, extra_key) {
 	const groups = {};
 	(rows || []).forEach((row) => {
@@ -1993,8 +2105,9 @@ function recalc_sub_work_evaluation_row(frm, cdt, cdn) {
 }
 
 function sub_work_evaluation_report_rows(rows) {
-	const report = (rows || []).map((row) => Object.assign({}, row));
-	set_machine_availability(report, "availability_pct", (row) => row.subcontractor || "");
+	const sub_key = (row) => row.subcontractor || "";
+	const report = group_by_machine((rows || []).map((row) => Object.assign({}, row)), sub_key);
+	set_machine_availability(report, "availability_pct", sub_key);
 	if (!report.length) return report;
 	const machine_numbers = {};
 	let machine_index = 0;
@@ -2294,8 +2407,127 @@ function render_dr_summary(frm) {
 						value
 					)}</td></tr>`
 			)
-			.join("")}</tbody></table>`
+			.join("")}</tbody></table>${dr_machine_table(frm)}`
 	);
+}
+
+// Excel "DR Summery": one block per machine (mirrors dr_summary_blocks in daily_monitoring.py).
+function dr_summary_blocks(frm) {
+	const own = frm.doc.daily_machinery_evaluation || [];
+	const sub = frm.doc.daily_sub_work_evaluation || [];
+	const fuel_by_plate = {};
+	(frm.doc.daily_fuel || []).forEach((row) => {
+		if (row.plate_no) fuel_by_plate[row.plate_no] = row;
+	});
+	const blocks = new Map();
+	[...own, ...sub].forEach((row) => {
+		const plate = row.plate_no || row.plate_number || "";
+		const key = `${row.subcontractor || ""}|${plate || row.machinery || row.name}`;
+		if (!blocks.has(key)) {
+			const fuel = fuel_by_plate[row.plate_no];
+			const expected = fuel ? flt(fuel.expected_fuel) : 0;
+			blocks.set(key, {
+				machine: row.machinery || "",
+				plate: plate_label(row.plate_no) || row.plate_number || "",
+				ownership: row.subcontractor ? __("Sub: {0}", [row.subcontractor]) : row.ownership || "",
+				rows: [],
+				operating_hr: 0,
+				idle_hr: 0,
+				down_hr: 0,
+				mobilization_hr: 0,
+				remarks: [],
+				fuel: fuel
+					? {
+							taken: flt(fuel.actual_fuel),
+							reading_diff: flt(fuel.traveling_hr),
+							reading_type: fuel.reading_type || "Hour",
+							consumption: flt(fuel.actual_hourly_consumption),
+							standard: flt(fuel.standard_rate),
+							efficiency: expected ? flt((flt(fuel.actual_fuel) / expected) * 100, 2) : null,
+					  }
+					: null,
+			});
+		}
+		const block = blocks.get(key);
+		const status = row.oid || "Operational";
+		const operational = status === "Operational";
+		const hours = operational ? flt(row.operating_hr) : flt(row.duration_hr);
+		const qty = operational ? flt(row.actual_qty) : 0;
+		const actual_output = operational && hours ? flt(qty / hours, 2) : 0;
+		const expected_output = operational ? flt(row.standard_output) : 0;
+		const reason = status === "Idle" ? row.idle_reason : status === "Down" ? row.down_reason : "";
+		block.rows.push({
+			work: operational ? row.activity || row.task || "" : [__(status), reason].filter(Boolean).join(" "),
+			station: [row.station_start, row.station_end].filter(Boolean).join(" - "),
+			hours: flt(hours, 2),
+			qty: flt(qty, 2),
+			unit: row.unit || "",
+			actual_output,
+			expected_output,
+			efficiency: expected_output && hours ? flt((actual_output / expected_output) * 100, 2) : null,
+		});
+		block.operating_hr += flt(row.operating_hr);
+		block.idle_hr += flt(row.idle_hr);
+		block.down_hr += flt(row.down_hr);
+		block.mobilization_hr += flt(row.mobilization_hr);
+		if (row.remarks && !block.remarks.includes(row.remarks)) block.remarks.push(row.remarks);
+	});
+	return [...blocks.values()].map((block) => {
+		const rated = block.rows.filter((r) => r.efficiency !== null).map((r) => r.efficiency);
+		block.average_efficiency = rated.length ? flt(rated.reduce((a, b) => a + b, 0) / rated.length, 2) : null;
+		return block;
+	});
+}
+
+function dr_machine_table(frm) {
+	const esc = frappe.utils.escape_html;
+	const num = (value) => (value === null || value === undefined ? "" : format_num(value, 2));
+	const percent = (value) => (value === null || value === undefined ? "" : `${format_num(value, 2)}%`);
+	const blocks = dr_summary_blocks(frm);
+	if (!blocks.length) {
+		return `<div class="text-muted" style="margin-top:12px">${esc(
+			__("The machine table fills in from Work Evaluation and Fuel.")
+		)}</div>`;
+	}
+	const head = [
+		"Sr.No", "Machinery Description", "Rental / Own", "Work Description", "Station", "Working Hour [Hr]",
+		"Executed Qty", "Actual Output [Unit/Hr]", "Expected Output [Unit/Hr]", "Work Efficiency", "Fuel Taken [Lit]",
+		"Engine Reading Difference", "Hourly Fuel Consumption", "Standard Fuel Consumption", "Fuel Efficiency", "Remark",
+	].map((label) => `<th>${esc(__(label))}</th>`).join("");
+	const body = blocks
+		.map((block, index) => {
+			const span = block.rows.length;
+			const fuel = block.fuel || {};
+			const lead = (cell) => `<td rowspan="${span + 4}" style="vertical-align:top">${cell}</td>`;
+			const fuel_cells = (cell) => `<td rowspan="${span}" style="text-align:right;vertical-align:top">${cell}</td>`;
+			const rows = block.rows
+				.map((row, i) => {
+					const first = i === 0;
+					return `<tr>
+						${first ? lead(index + 1) + lead(`<b>${esc(block.machine)}</b><br>${esc(block.plate)}`) + lead(esc(block.ownership)) : ""}
+						<td>${esc(row.work)}</td><td>${esc(row.station)}</td>
+						<td style="text-align:right">${num(row.hours)}</td>
+						<td style="text-align:right">${num(row.qty)} ${esc(row.unit)}</td>
+						<td style="text-align:right">${num(row.actual_output)}</td>
+						<td style="text-align:right">${num(row.expected_output)}</td>
+						<td style="text-align:right">${percent(row.efficiency)}</td>
+						${first ? fuel_cells(num(fuel.taken)) + fuel_cells(num(fuel.reading_diff)) + fuel_cells(num(fuel.consumption)) + fuel_cells(num(fuel.standard)) + fuel_cells(percent(fuel.efficiency)) + `<td rowspan="${span + 4}" style="vertical-align:top">${esc(block.remarks.join("; "))}</td>` : ""}
+					</tr>`;
+				})
+				.join("");
+			const total = (label, value, extra = "") =>
+				`<tr style="background:var(--subtle-fg, #f8f8f8)"><td colspan="2" style="text-align:right">${esc(__(label))}</td><td style="text-align:right">${num(value)}</td>${extra}</tr>`;
+			return (
+				rows +
+				total("Total Operation Hr", block.operating_hr, `<td colspan="3" style="text-align:right">${esc(__("Average Efficiency"))}</td><td style="text-align:right">${percent(block.average_efficiency)}</td><td colspan="5"></td>`) +
+				total("Total Idle Hr", block.idle_hr, '<td colspan="9"></td>') +
+				total("Total Down Hr", block.down_hr, '<td colspan="9"></td>') +
+				total("Total Mobilization Hr", block.mobilization_hr, '<td colspan="9"></td>')
+			);
+		})
+		.join("");
+	return `<div style="font-weight:600;margin:14px 0 4px">${esc(__("Daily Work Efficiency and Fuel Utilization"))}</div>
+		<div style="overflow-x:auto"><table class="table table-bordered table-sm" style="margin:0;font-size:12px"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function machinery_operating_hours(row) {
@@ -2468,7 +2700,7 @@ function machinery_oid_label(row) {
 }
 
 function machinery_evaluation_report_rows(rows) {
-	const report = (rows || []).map((row) => Object.assign({}, row));
+	const report = group_by_machine((rows || []).map((row) => Object.assign({}, row)));
 	set_machine_availability(report, "availability_master_pct");
 	if (!report.length) return report;
 	const machine_numbers = {};
@@ -2847,21 +3079,28 @@ function recalc_fuel_row(frm, cdt, cdn) {
 	recalculate_all(frm);
 }
 
+// Excel "Fuel Eva" (mirrors _calculate_fuel_row): Hour rows use Lit/Hr and expected = rate x hours;
+// Km rows use Km/Lit and expected = km / rate.
 function calc_fuel_row(row) {
 	const previous = flt(row.previous_engine_hr);
 	const current = flt(row.current_engine_hr);
-	if (current >= previous && (current || previous)) {
+	if (current >= previous && current) {
 		row.traveling_hr = flt(current - previous, 4);
 	}
 	const traveling = flt(row.traveling_hr);
 	const standard = flt(row.standard_rate);
 	const actual_fuel = flt(row.actual_fuel);
-	const expected = flt(standard * traveling, 4);
+	const by_km = row.reading_type === "Km";
+	const expected = by_km ? (standard ? flt(traveling / standard, 4) : 0) : flt(standard * traveling, 4);
 	const quantity = flt(value_or(row.quantity, actual_fuel), 4);
 	const current_amount = flt(quantity * flt(row.unit_price), 2);
 
 	row.expected_fuel = expected;
-	row.actual_hourly_consumption = traveling ? flt(actual_fuel / traveling, 4) : 0;
+	if (by_km) {
+		row.actual_hourly_consumption = actual_fuel ? flt(traveling / actual_fuel, 4) : 0;
+	} else {
+		row.actual_hourly_consumption = traveling ? flt(actual_fuel / traveling, 4) : 0;
+	}
 	row.fuel_discrepancy_pct = pct(actual_fuel - expected, expected);
 	row.quantity = quantity;
 	row.amount = current_amount;

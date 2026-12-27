@@ -93,6 +93,10 @@ def setup_desk_asset_permissions():
 			"Workspace",
 		):
 			_add_role_if_missing(doctype, role, read=1)
+		# Project / Weekly Plan / Daily Monitoring pick the client (Customer) and the holiday list
+		for doctype in ("Customer", "Holiday List"):
+			if frappe.db.exists("DocType", doctype):
+				_add_role_if_missing(doctype, role, read=1, select=1)
 
 
 def workspace_roles():

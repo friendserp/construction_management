@@ -197,3 +197,31 @@ class TestTaskTree(FrappeTestCase):
 		task = self.task(subject.strip())
 		self.assertEqual(frappe.db.get_value("Task", task.name, "subject"), subject.strip())
 		self.assertEqual(frappe.get_meta("Task").get_field("subject").fieldtype, "Small Text")
+
+	def test_move_task_reorders_and_moves_between_groups(self):
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test BOQ Move"}).insert()
+		bill_1 = self.task("Bill 1", group=True, project=project.name).name
+		bill_2 = self.task("Bill 2", group=True, project=project.name).name
+		a, b, c = (self.task(s, bill_1, project=project.name).name for s in ("A", "B", "C"))
+		d = self.task("D", bill_2, project=project.name).name
+
+		def order(parent):
+			return frappe.get_all("Task", filters={"parent_task": parent}, order_by="lft asc", pluck="name")
+
+		task_tree.move_task(c, a, "before")
+		self.assertEqual(order(bill_1), [c, a, b])
+		task_tree.move_task(c, b, "after")
+		self.assertEqual(order(bill_1), [a, b, c])
+		task_tree.move_task(a, d, "before")  # into another bill
+		self.assertEqual((order(bill_1), order(bill_2)), ([b, c], [a, d]))
+		task_tree.move_task(b, bill_2, "inside")
+		self.assertEqual(order(bill_2), [a, d, b])
+		# the nested set is still consistent: each bill's range holds exactly its tasks
+		for bill in (bill_1, bill_2):
+			lft, rgt = frappe.db.get_value("Task", bill, ["lft", "rgt"])
+			inside = frappe.get_all("Task", filters={"lft": [">", lft], "rgt": ["<", rgt]}, pluck="name")
+			self.assertEqual(sorted(inside), sorted(order(bill)))
+		# the tree lists the children in that order
+		nodes = task_tree.get_boq_tree_nodes(parent=bill_2, project=project.name)
+		self.assertEqual([n["value"] for n in nodes], [a, d, b])
+		self.assertRaises(frappe.ValidationError, task_tree.move_task, bill_2, a, "inside")

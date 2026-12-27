@@ -20,6 +20,8 @@
   "available_hours",
   "tab_holidays",
   "list_of_holidaysnon_working_days_section",
+  "holiday_list",
+  "holidays_from_table",
   "holiday",
   "wp_calendar_html",
   "tab_tasks",
@@ -79,7 +81,7 @@
    "label": "Consultant"
   },
   {
-   "fetch_from": "project.customer",
+   "fetch_from": "project.custom_client",
    "fieldname": "client",
    "fieldtype": "Data",
    "label": "Client"
@@ -117,6 +119,21 @@
    "fieldname": "list_of_holidaysnon_working_days_section",
    "fieldtype": "Section Break",
    "label": "List Of Holidays(Non Working Days)"
+  },
+  {
+   "description": "Empty: the project's Holiday List, else the company's default. \"Load Holidays & Sundays\" fills the table from it.",
+   "fieldname": "holiday_list",
+   "fieldtype": "Link",
+   "label": "Holiday List",
+   "options": "Holiday List"
+  },
+  {
+   "default": "0",
+   "description": "Set when the table was loaded from the Holiday List: only its rows are days off, so a removed row (a Sunday too) is a working day.",
+   "fieldname": "holidays_from_table",
+   "fieldtype": "Check",
+   "label": "Days Off from Table Only",
+   "read_only": 1
   },
   {
    "fieldname": "holiday",
@@ -347,7 +364,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-13 18:15:30.053043",
+ "modified": "2026-12-27 08:35:44.990283",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Weekly Plan",

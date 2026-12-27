@@ -15,10 +15,6 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, date_diff, flt, getdate
 
-from construction_management.construction_management.doctype.master_plan.master_plan import (
-	_non_working_date_set,
-	_weekly_off_date_set,
-)
 from construction_management.construction_management.doctype.monthly_plan.monthly_plan import (
 	spread_over_days,
 )
@@ -43,17 +39,13 @@ def week_days(wp):
 		frappe.throw(_("The Weekly Plan has no Start Date or End Date."))
 	start, end = getdate(wp.start_date), getdate(wp.end_date)
 	days = [add_days(start, i) for i in range(date_diff(end, start) + 1)]
-	holidays = [
-		{
-			"day_type": h.get("day_type") or "Holiday",
-			"from_date": str(h.get("from_date")),
-			"to_date": str(h.get("to_date") or h.get("from_date")),
-		}
-		for h in wp.get("holiday") or []
-		if h.get("from_date")
-	]
-	weekly_off = {w.strip() for w in (wp.get("weekly_off") or "Sunday").split(",") if w.strip()}
-	non_working = _non_working_date_set(holidays) | _weekly_off_date_set(weekly_off or {"Sunday"}, start, end)
+	from construction_management.construction_management.doctype.weekly_plan.weekly_plan import (
+		non_working_days,
+	)
+
+	non_working = non_working_days(
+		wp.get("holiday"), start, end, wp.get("holidays_from_table"), wp.get("weekly_off")
+	)
 	return days, [d for d in days if d not in non_working]
 
 

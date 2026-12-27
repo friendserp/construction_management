@@ -20,6 +20,7 @@
   "contractor",
   "consultant",
   "client",
+  "company",
   "section_break_contract",
   "contract_amount",
   "supplementary_agreement",
@@ -40,6 +41,7 @@
   "checked_by",
   "approved_by",
   "apply_overhead",
+  "list_all_pay_items",
   "section_break_notes",
   "site_condition",
   "remarks",
@@ -77,6 +79,7 @@
   "daily_equipment",
   "fuel_tab",
   "fuel_section",
+  "fuel_evaluation_html",
   "fuel_html",
   "daily_fuel",
   "manpower_tab",
@@ -123,6 +126,16 @@
   "plan_section",
   "plan_html",
   "plan_vs_accomplishment",
+  "rcp_tab",
+  "rcp_section",
+  "rcp_production_html",
+  "daily_rcp_production",
+  "steel_cage_section",
+  "steel_cage_html",
+  "daily_steel_cage",
+  "pipe_summary_section",
+  "pipe_summary_html",
+  "pipe_summary",
   "issue_tab",
   "issue_section",
   "issue_html",
@@ -265,6 +278,15 @@
    "read_only": 1
   },
   {
+   "description": "The contractor (from the project). Used by the letter head on the prints.",
+   "fetch_from": "project.company",
+   "fetch_if_empty": 1,
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
    "fieldname": "section_break_contract",
    "fieldtype": "Section Break",
    "label": "Contract Information"
@@ -375,6 +397,13 @@
    "fieldname": "apply_overhead",
    "fieldtype": "Check",
    "label": "Apply 11% Overhead in Detail Expense"
+  },
+  {
+   "default": "1",
+   "description": "List every open pay item of the BOQ in Physical Progress and Structure Income (zero today where nothing was done), as in the Excel report.",
+   "fieldname": "list_all_pay_items",
+   "fieldtype": "Check",
+   "label": "List All Pay Items"
   },
   {
    "fieldname": "section_break_notes",
@@ -577,6 +606,12 @@
    "fieldname": "fuel_section",
    "fieldtype": "Section Break",
    "label": "Fuel. Exp. - manual readings and fuel qty"
+  },
+  {
+   "fieldname": "fuel_evaluation_html",
+   "fieldtype": "HTML",
+   "label": "Fuel Evaluation Layout",
+   "read_only": 1
   },
   {
    "fieldname": "fuel_html",
@@ -833,6 +868,63 @@
    "fieldtype": "Table",
    "label": "Plan vs Accomplishment",
    "options": "Daily Monitoring Plan vs Accomplishment"
+  },
+  {
+   "fieldname": "rcp_tab",
+   "fieldtype": "Tab Break",
+   "label": "RCP Production"
+  },
+  {
+   "fieldname": "rcp_section",
+   "fieldtype": "Section Break",
+   "label": "Daily RCP Production"
+  },
+  {
+   "fieldname": "rcp_production_html",
+   "fieldtype": "HTML",
+   "label": "RCP Production Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_rcp_production",
+   "fieldtype": "Table",
+   "label": "RCP Production",
+   "options": "Daily Monitoring RCP Production"
+  },
+  {
+   "fieldname": "steel_cage_section",
+   "fieldtype": "Section Break",
+   "label": "Steel Cage Preparation"
+  },
+  {
+   "fieldname": "steel_cage_html",
+   "fieldtype": "HTML",
+   "label": "Steel Cage Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_steel_cage",
+   "fieldtype": "Table",
+   "label": "Steel Cage Preparation",
+   "options": "Daily Monitoring Steel Cage"
+  },
+  {
+   "fieldname": "pipe_summary_section",
+   "fieldtype": "Section Break",
+   "label": "Pipe Production Summary"
+  },
+  {
+   "fieldname": "pipe_summary_html",
+   "fieldtype": "HTML",
+   "label": "Pipe Production Summary Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pipe_summary",
+   "fieldtype": "Table",
+   "label": "Pipe Production Summary",
+   "options": "Daily Monitoring Pipe Summary",
+   "read_only": 1
   },
   {
    "fieldname": "issue_tab",
@@ -1123,7 +1215,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-24 22:00:00.000000",
+ "modified": "2026-12-27 08:43:39.830521",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring",

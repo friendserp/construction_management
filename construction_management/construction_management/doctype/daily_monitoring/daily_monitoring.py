@@ -39,6 +39,8 @@ DETAIL_EXPENSE_TABLE = "Daily Monitoring Detail Expense"
 INCOME_SUMMARY_TABLE = "Daily Monitoring Income Expense Summary"
 PAYMENT_TABLE = "Daily Monitoring Payment vs Accomplishment"
 PLAN_TABLE = "Daily Monitoring Plan vs Accomplishment"
+RCP_TABLE = "Daily Monitoring RCP Production"
+STEEL_CAGE_TABLE = "Daily Monitoring Steel Cage"
 
 CHILD_FIELDS = {
 	PROGRESS_TABLE: "daily_progress",
@@ -430,14 +432,18 @@ def _set_child_rows(doc, parentfield, doctype, rows):
 
 
 def _run_calculations(doc):
+	if doc.project and not doc.get("company") and doc.meta.has_field("company"):
+		doc.company = frappe.db.get_value("Project", doc.project, "company")
 	doc.revised_contract_amount = flt(
 		flt(doc.contract_amount) + flt(doc.supplementary_agreement) + flt(doc.variation_amount),
 		2,
 	)
+	_fill_all_pay_items(doc)
 	_prepare_structure_income_rows(doc)
 	_prepare_structure_income_sub_rows(doc)
 	_refresh_daily_cost_rows(doc)
 	_calculate_source_rows(doc)
+	_calculate_rcp_production(doc)
 	_build_detail_revenue(doc)
 	_build_detail_expense(doc)
 	_build_income_expense_summary(doc)
@@ -478,19 +484,188 @@ def _previous_values(project, report_date, child_doctype, key_field, value_field
 	return {row.key_value: row for row in rows}
 
 
+def _fill_all_pay_items(doc):
+	"""As in the Excel report, list every open pay item of the BOQ (tree order): structure items
+	in Structure Income, the others in Physical Progress. Rows that are already there stay as they
+	are; a pay item with nothing done today shows zero today and its previous / to-date. Work
+	Evaluation is not filled (only machines that worked go there)."""
+	if not doc.project or not cint(doc.get("list_all_pay_items")) or cint(doc.docstatus) == 2:
+		return
+	leaves = frappe.get_all(
+		"Task",
+		filters={"project": doc.project, "is_group": 0, "status": ["!=", "Cancelled"]},
+		pluck="name",
+		order_by="lft asc, name asc",
+	)
+	if not leaves:
+		return
+	cache = _task_cache(doc.project)
+	in_progress = {row.task for row in doc.get("daily_progress") or [] if row.get("task")}
+	in_structure = {
+		row.task
+		for row in list(doc.get("daily_structure_income") or []) + list(doc.get("daily_structure_income_sub") or [])
+		if row.get("task")
+	}
+	for task in leaves:
+		if _is_structure_task(task, cache):
+			if task not in in_structure and task not in in_progress:
+				doc.append("daily_structure_income", {"task": task})
+		elif task not in in_progress:
+			doc.append("daily_progress", {"task": task})
+	_sort_by_boq(doc, "daily_progress", leaves)
+	_sort_by_boq(doc, "daily_structure_income", leaves)
+
+
+def _sort_by_boq(doc, fieldname, ordered_tasks):
+	position = {task: i for i, task in enumerate(ordered_tasks)}
+	rows = list(doc.get(fieldname) or [])
+	rows.sort(key=lambda row: (position.get(row.get("task"), len(position)), row.idx or 0))
+	for idx, row in enumerate(rows, start=1):
+		row.idx = idx
+	doc.set(fieldname, rows)
+
+
+def _last_rows(doc, child_doctype, key_field, fields):
+	"""Per key, the row of the latest earlier submitted report of the project (for carry-over)."""
+	if not doc.project or not doc.report_date:
+		return {}
+	columns = ", ".join(f"child.`{field}`" for field in (key_field, *fields))
+	rows = frappe.db.sql(
+		f"""
+		select {columns}
+		from `tab{child_doctype}` child
+		join `tabDaily Monitoring` parent on parent.name = child.parent
+		where child.parenttype = 'Daily Monitoring' and parent.docstatus = 1
+			and parent.project = %(project)s and parent.report_date < %(date)s and parent.name != %(name)s
+		order by parent.report_date desc, parent.creation desc, child.idx desc
+		""",
+		{"project": doc.project, "date": doc.report_date, "name": doc.name or ""},
+		as_dict=True,
+	)
+	last = {}
+	for row in rows:
+		last.setdefault(row.get(key_field), row)
+	return last
+
+
+def _carry_over(row, last, fields):
+	for field in fields:
+		if not flt(row.get(field)) and flt(last.get(field)):
+			row.set(field, flt(last.get(field)))
+
+
+RCP_CARRY = ("total_qty", "unit_rate", "cement_factor")
+CAGE_CARRY = ("total_qty", "unit_rate", "rebar8_factor", "rebar6_factor")
+
+
+def _calculate_rcp_row(row):
+	this_day = flt(row.get("this_day_qty"))
+	row.to_date_qty = flt(flt(row.get("previous_qty")) + this_day, 4)
+	row.amount = flt(this_day * flt(row.get("unit_rate")), 2)
+	row.std_cement = flt(this_day * flt(row.get("cement_factor")), 4)
+	row.cement_discrepancy_pct = _pct(flt(row.get("actual_cement")), row.std_cement) if row.std_cement else 0.0
+	return row
+
+
+def _calculate_steel_cage_row(row):
+	this_day = flt(row.get("this_day_qty"))
+	row.to_date_qty = flt(flt(row.get("previous_qty")) + this_day, 4)
+	row.amount = flt(this_day * flt(row.get("unit_rate")), 2)
+	row.std_rebar8 = flt(this_day * flt(row.get("rebar8_factor")), 4)
+	row.std_rebar6 = flt(this_day * flt(row.get("rebar6_factor")), 4)
+	row.rebar8_discrepancy_pct = _pct(flt(row.get("actual_rebar8")), row.std_rebar8) if row.std_rebar8 else 0.0
+	row.rebar6_discrepancy_pct = _pct(flt(row.get("actual_rebar6")), row.std_rebar6) if row.std_rebar6 else 0.0
+	return row
+
+
+def _calculate_rcp_production(doc):
+	"""Excel "RCP Prodn." and "Pipe Pro. Sum". Previous / to date come from earlier submitted
+	reports; total qty, unit rate and the standard factors carry over from the last report.
+	Discrepancy % = actual ÷ standard consumption. The summary lists every pipe type produced so
+	far (also on days without production): expected, previous, this period, to date, remaining."""
+	refresh = _refresh_previous(doc)
+	rcp_previous = _previous_values(
+		doc.project, doc.report_date, RCP_TABLE, "pipe_type", {"previous_qty": "this_day_qty"}, doc.name
+	)
+	rcp_last = _last_rows(doc, RCP_TABLE, "pipe_type", ("unit", *RCP_CARRY))
+	for row in doc.get("daily_rcp_production") or []:
+		row.pipe_type = (row.pipe_type or "").strip()
+		last = rcp_last.get(row.pipe_type) or {}
+		row.unit = row.unit or last.get("unit")
+		_carry_over(row, last, RCP_CARRY)
+		if refresh or row.get("previous_qty") in (None, ""):
+			row.previous_qty = flt((rcp_previous.get(row.pipe_type) or {}).get("previous_qty"))
+		_calculate_rcp_row(row)
+
+	cage_previous = _previous_values(
+		doc.project, doc.report_date, STEEL_CAGE_TABLE, "row_key", {"previous_qty": "this_day_qty"}, doc.name
+	)
+	cage_last = _last_rows(doc, STEEL_CAGE_TABLE, "row_key", CAGE_CARRY)
+	for row in doc.get("daily_steel_cage") or []:
+		row.pipe_type = (row.pipe_type or "").strip()
+		row.row_key = f"{row.pipe_type}|{row.cage or 'Inner'}"
+		_carry_over(row, cage_last.get(row.row_key) or {}, CAGE_CARRY)
+		if refresh or row.get("previous_qty") in (None, ""):
+			row.previous_qty = flt((cage_previous.get(row.row_key) or {}).get("previous_qty"))
+		_calculate_steel_cage_row(row)
+
+	summary = {}
+	for pipe_type, last in rcp_last.items():
+		summary[pipe_type] = frappe._dict(
+			pipe_type=pipe_type,
+			unit=last.get("unit"),
+			total_qty=flt(last.get("total_qty")),
+			previous_qty=flt((rcp_previous.get(pipe_type) or {}).get("previous_qty")),
+			this_period_qty=0.0,
+		)
+	for row in doc.get("daily_rcp_production") or []:
+		item = summary.setdefault(
+			row.pipe_type, frappe._dict(pipe_type=row.pipe_type, unit=row.unit, total_qty=0.0, this_period_qty=0.0)
+		)
+		item.unit = row.unit or item.unit
+		item.total_qty = flt(row.total_qty) or flt(item.total_qty)
+		item.previous_qty = flt(row.previous_qty)
+		item.this_period_qty = flt(item.this_period_qty) + flt(row.this_day_qty)
+	doc.set("pipe_summary", [])
+	for item in summary.values():
+		to_date = flt(flt(item.get("previous_qty")) + flt(item.this_period_qty), 4)
+		doc.append(
+			"pipe_summary",
+			{
+				"pipe_type": item.pipe_type,
+				"unit": item.unit,
+				"total_qty": flt(item.total_qty),
+				"previous_qty": flt(item.get("previous_qty")),
+				"this_period_qty": flt(item.this_period_qty, 4),
+				"to_date_qty": to_date,
+				"remaining_qty": flt(flt(item.total_qty) - to_date, 4) if flt(item.total_qty) else 0.0,
+			},
+		)
+
+
 def _calculate_structure_income_row(row):
 	row.amount = flt(flt(row.get("rate")) * flt(row.get("executed_qty")), 2)
 
 
+def _task_values(tasks, fields):
+	"""Task name → values, in one query (the report lists every pay item of the BOQ)."""
+	tasks = list({task for task in tasks if task})
+	if not tasks:
+		return {}
+	return {
+		row.name: row
+		for row in frappe.get_all("Task", filters={"name": ["in", tasks]}, fields=["name", *fields])
+	}
+
+
 def _prepare_structure_income_rows(doc):
+	tasks = _task_values(
+		[row.task for row in doc.get("daily_structure_income") or []],
+		["subject", "custom_unit", "custom_unit_rate", "custom_contract_qty"],
+	)
 	for row in doc.get("daily_structure_income") or []:
 		if row.task:
-			task = frappe.db.get_value(
-				"Task",
-				row.task,
-				["subject", "custom_unit", "custom_unit_rate", "custom_contract_qty"],
-				as_dict=True,
-			)
+			task = tasks.get(row.task)
 			if task:
 				row.activity = row.activity or task.subject
 				row.uom = row.uom or task.custom_unit
@@ -506,14 +681,13 @@ def _calculate_structure_income_sub_row(row):
 
 
 def _prepare_structure_income_sub_rows(doc):
+	tasks = _task_values(
+		[row.task for row in doc.get("daily_structure_income_sub") or []],
+		["subject", "custom_unit", "custom_unit_rate", "custom_contract_qty"],
+	)
 	for row in doc.get("daily_structure_income_sub") or []:
 		if row.task:
-			task = frappe.db.get_value(
-				"Task",
-				row.task,
-				["subject", "custom_unit", "custom_unit_rate", "custom_contract_qty"],
-				as_dict=True,
-			)
+			task = tasks.get(row.task)
 			if task:
 				row.activity = row.activity or task.subject
 				row.uom = row.uom or task.custom_unit
@@ -1233,20 +1407,19 @@ def _calculate_source_rows(doc):
 	_build_physical_progress_from_machinery_evaluation(doc)
 	_build_sub_income_from_sub_work_evaluation(doc)
 
+	progress_meta = _task_values(
+		[row.task for row in doc.daily_progress or []],
+		[
+			"subject",
+			"custom_pay_item_no",
+			"custom_unit",
+			"custom_unit_rate",
+			"custom_contract_qty",
+			"custom_todate_exexuted_qty",
+		],
+	)
 	for row in doc.daily_progress or []:
-		task_meta = frappe.db.get_value(
-			"Task",
-			row.task,
-			[
-				"subject",
-				"custom_pay_item_no",
-				"custom_unit",
-				"custom_unit_rate",
-				"custom_contract_qty",
-				"custom_todate_exexuted_qty",
-			],
-			as_dict=True,
-		) or {}
+		task_meta = progress_meta.get(row.task) or {}
 		row.bill_no = row.bill_no or _bill_no_from_pay_item(task_meta.get("custom_pay_item_no"))
 		row.pay_item = row.pay_item or row.task
 		row.activity = row.activity or task_meta.get("subject") or row.task
@@ -1288,6 +1461,8 @@ def _calculate_source_rows(doc):
 				row.set(target, flt(previous.get(source)))
 		_calculate_equipment_row(row)
 
+	fuel_last = _last_fuel_readings(doc)
+	oid_hours = {row.plate_no: flt(row.actual_oh) for row in doc.get("daily_oid") or [] if row.get("plate_no")}
 	for row in doc.daily_fuel or []:
 		if not row.plate_no:
 			frappe.throw(_("Plate Number is mandatory in Daily Fuel row {0}.").format(row.idx))
@@ -1306,6 +1481,7 @@ def _calculate_source_rows(doc):
 			row.previous_qty = flt(previous.get("previous_qty"))
 		if refresh or row.get("previous_amount") in (None, ""):
 			row.previous_amount = flt(previous.get("previous_amount"))
+		_fill_fuel_defaults(row, fuel_last.get(row.plate_no) or {}, oid_hours.get(row.plate_no))
 		_calculate_fuel_row(row)
 
 	for row in doc.daily_manpower or []:
@@ -1405,15 +1581,66 @@ def _calculate_equipment_row(row):
 	return row
 
 
+FUEL_UOM = "Litre"
+KM_GROUPS = ("Light Vehicle", "Trucks")
+
+
+def _last_fuel_readings(doc):
+	"""Per plate, the readings of the latest earlier submitted report: the current reading becomes
+	today's previous reading, and the standard rate, reading type and unit price carry over."""
+	if not doc.project or not doc.report_date:
+		return {}
+	rows = frappe.db.sql(
+		"""
+		select f.plate_no, f.current_engine_hr, f.standard_rate, f.reading_type, f.unit_price
+		from `tabDaily Monitoring Fuel` f
+		join `tabDaily Monitoring` dm on dm.name = f.parent
+		where f.parenttype = 'Daily Monitoring' and dm.docstatus = 1 and dm.project = %(project)s
+			and dm.report_date < %(date)s and dm.name != %(name)s and ifnull(f.plate_no, '') != ''
+		order by dm.report_date desc, dm.creation desc, f.idx desc
+		""",
+		{"project": doc.project, "date": doc.report_date, "name": doc.name or ""},
+		as_dict=True,
+	)
+	last = {}
+	for row in rows:
+		last.setdefault(row.plate_no, row)
+	return last
+
+
+def _fill_fuel_defaults(row, last, operating_hours=None):
+	"""Litre as the unit, the reading type by equipment group, the previous reading and standard
+	rate from the last report, and the plate's operating hours when no hour readings are typed."""
+	if not row.get("unit") and frappe.db.exists("UOM", FUEL_UOM):
+		row.unit = FUEL_UOM
+	if not row.get("reading_type"):
+		row.reading_type = last.get("reading_type") or ("Km" if row.get("equipment_group") in KM_GROUPS else "Hour")
+	if not flt(row.get("previous_engine_hr")) and flt(last.get("current_engine_hr")):
+		row.previous_engine_hr = flt(last.get("current_engine_hr"))
+	if not flt(row.get("standard_rate")) and flt(last.get("standard_rate")):
+		row.standard_rate = flt(last.get("standard_rate"))
+	if not flt(row.get("unit_price")) and flt(last.get("unit_price")):
+		row.unit_price = flt(last.get("unit_price"))
+	has_readings = flt(row.get("current_engine_hr")) or flt(row.get("previous_engine_hr"))
+	if row.reading_type != "Km" and not has_readings and not flt(row.get("traveling_hr")) and operating_hours:
+		row.traveling_hr = flt(operating_hours, 4)
+
+
 def _calculate_fuel_row(row):
+	"""Excel "Fuel Eva": C = current - previous reading, F = expected fuel, G = actual rate,
+	H = discrepancy. Hour rows: rate in Lit/Hr, F = D x C. Km rows: rate in Km/Lit, F = C / D."""
 	previous = flt(row.get("previous_engine_hr"))
 	current = flt(row.get("current_engine_hr"))
-	if current >= previous and (current or previous):
+	if current >= previous and current:
 		row.traveling_hr = flt(current - previous, 4)
 	traveling = flt(row.get("traveling_hr"))
 	standard = flt(row.get("standard_rate"))
 	actual_fuel = flt(row.get("actual_fuel"))
-	expected = flt(standard * traveling, 4)
+	by_km = row.get("reading_type") == "Km"
+	if by_km:
+		expected = flt(traveling / standard, 4) if standard else 0.0
+	else:
+		expected = flt(standard * traveling, 4)
 	quantity_value = row.get("quantity")
 	quantity = flt(quantity_value) if quantity_value not in (None, "") else actual_fuel
 	previous_qty = flt(row.get("previous_qty"))
@@ -1421,7 +1648,10 @@ def _calculate_fuel_row(row):
 	current_amount = flt(quantity * flt(row.get("unit_price")), 2)
 
 	row.expected_fuel = expected
-	row.actual_hourly_consumption = flt(actual_fuel / traveling, 4) if traveling else 0.0
+	if by_km:
+		row.actual_hourly_consumption = flt(traveling / actual_fuel, 4) if actual_fuel else 0.0
+	else:
+		row.actual_hourly_consumption = flt(actual_fuel / traveling, 4) if traveling else 0.0
 	row.fuel_discrepancy_pct = _pct(actual_fuel - expected, expected)
 	row.quantity = flt(quantity, 4)
 	row.amount = current_amount
@@ -1502,6 +1732,18 @@ def _calculate_subcontract_row(row):
 	return row
 
 
+def _with_previous(previous, row):
+	"""DM-5: structure income history. Previous qty / amount come from earlier submitted reports
+	(keyed by task); to date = previous + today; execution % on the to-date qty."""
+	previous = previous or {}
+	row["previous_qty"] = flt(previous.get("previous_qty"))
+	row["previous_amount"] = flt(previous.get("previous_amount"), 2)
+	row["to_date_qty"] = flt(row["previous_qty"] + flt(row.get("current_executed_qty")), 4)
+	row["to_date_amount"] = flt(row["previous_amount"] + flt(row.get("current_amount")), 2)
+	row["execution_pct"] = _pct(row["to_date_qty"], row.get("contract_qty"))
+	return row
+
+
 def _build_detail_revenue(doc):
 	rows = []
 	for source in doc.daily_progress or []:
@@ -1527,13 +1769,22 @@ def _build_detail_revenue(doc):
 				"execution_pct": flt(source.to_date_pct),
 			}
 		)
+	structure_previous = {
+		table: _previous_values(
+			doc.project, doc.report_date, table, "task",
+			{"previous_qty": "executed_qty", "previous_amount": "amount"}, doc.name,
+		)
+		for table in (STRUCTURE_INCOME_TABLE, STRUCTURE_INCOME_SUB_TABLE)
+	}
 	for source in doc.get("daily_structure_income") or []:
 		rate = flt(source.get("rate"))
 		contract_qty = flt(source.get("contract_qty"))
 		executed_qty = flt(source.get("executed_qty"))
 		current_amount = flt(executed_qty * rate, 2)
 		rows.append(
-			{
+			_with_previous(
+				structure_previous[STRUCTURE_INCOME_TABLE].get(source.task),
+				{
 				"source_row": source.name,
 				"bill_no": "Bill 6",
 				"pay_item": source.task,
@@ -1550,7 +1801,8 @@ def _build_detail_revenue(doc):
 				"current_amount": current_amount,
 				"to_date_amount": current_amount,
 				"execution_pct": _pct(executed_qty, contract_qty),
-			}
+				},
+			)
 		)
 	for source in doc.get("daily_structure_income_sub") or []:
 		rate = flt(source.get("rate"))
@@ -1558,7 +1810,9 @@ def _build_detail_revenue(doc):
 		executed_qty = flt(source.get("executed_qty"))
 		current_amount = flt(executed_qty * rate, 2)
 		rows.append(
-			{
+			_with_previous(
+				structure_previous[STRUCTURE_INCOME_SUB_TABLE].get(source.task),
+				{
 				"source_row": source.name,
 				"bill_no": "Bill 7",
 				"pay_item": source.task,
@@ -1575,7 +1829,8 @@ def _build_detail_revenue(doc):
 				"current_amount": current_amount,
 				"to_date_amount": current_amount,
 				"execution_pct": _pct(executed_qty, contract_qty),
-			}
+				},
+			)
 		)
 	for source in doc.get("daily_sub_income") or []:
 		rate = flt(source.get("rate"))
@@ -2206,6 +2461,98 @@ def _build_dr_summary(doc):
 	return doc
 
 
+def dr_summary_blocks(doc):
+	"""Excel "DR Summery" (daily work efficiency and fuel): one block per machine with its work
+	rows (activity, station, hours, qty, actual / expected output, efficiency), its OID hour
+	totals and its fuel (taken, reading difference, consumption, standard, fuel efficiency).
+	Used by the DR Summary tab (mirrored in the JS) and the "Daily Report Summary" print."""
+	from construction_management.construction_management.weekly_progress import plate_numbers
+
+	doc = frappe.get_doc(doc) if isinstance(doc, dict) else doc
+	own = list(doc.get("daily_machinery_evaluation") or [])
+	sub = list(doc.get("daily_sub_work_evaluation") or [])
+	labels = plate_numbers([row.get("plate_no") for row in own + sub])
+	fuel_by_plate = {row.plate_no: row for row in doc.get("daily_fuel") or [] if row.get("plate_no")}
+	subjects = {
+		name: values.subject
+		for name, values in _task_values([row.get("task") for row in own + sub], ["subject"]).items()
+	}
+	blocks = {}
+	for row in own + sub:
+		plate = row.get("plate_no") or row.get("plate_number") or ""
+		owner = (_("Sub: {0}").format(row.subcontractor) if row.get("subcontractor") else row.get("ownership")) or ""
+		key = (row.get("subcontractor") or "", plate or row.get("machinery") or row.name)
+		block = blocks.get(key)
+		if not block:
+			plate_label = labels.get(row.get("plate_no")) or row.get("plate_number") or row.get("plate_no") or ""
+			block = blocks[key] = frappe._dict(
+				machine=row.get("machinery") or "",
+				plate=plate_label,
+				ownership=owner,
+				rows=[],
+				operating_hr=0.0,
+				idle_hr=0.0,
+				down_hr=0.0,
+				mobilization_hr=0.0,
+				remarks=[],
+				fuel=_dr_fuel(fuel_by_plate.get(row.get("plate_no"))),
+			)
+		status = row.get("oid") or "Operational"
+		operational = status == "Operational"
+		hours = flt(row.get("operating_hr")) if operational else flt(row.get("duration_hr"))
+		qty = flt(row.get("actual_qty")) if operational else 0.0
+		actual_output = flt(qty / hours, 2) if operational and hours else 0.0
+		expected_output = flt(row.get("standard_output")) if operational else 0.0
+		reason = row.get("idle_reason") if status == "Idle" else row.get("down_reason") if status == "Down" else ""
+		block.rows.append(
+			frappe._dict(
+				work=(row.get("activity") or subjects.get(row.get("task")) or row.get("task") or "")
+				if operational
+				else " ".join(
+					filter(None, [_(status), reason])
+				),
+				station=" - ".join(filter(None, [row.get("station_start"), row.get("station_end")])),
+				hours=flt(hours, 2),
+				qty=flt(qty, 2),
+				unit=row.get("unit") or "",
+				actual_output=actual_output,
+				expected_output=expected_output,
+				efficiency=flt(actual_output / expected_output * 100, 2) if expected_output and hours else None,
+			)
+		)
+		block.operating_hr += flt(row.get("operating_hr"))
+		block.idle_hr += flt(row.get("idle_hr"))
+		block.down_hr += flt(row.get("down_hr"))
+		block.mobilization_hr += flt(row.get("mobilization_hr"))
+		if row.get("remarks"):
+			block.remarks.append(row.remarks)
+	out = []
+	for block in blocks.values():
+		rated = [r.efficiency for r in block.rows if r.efficiency is not None]
+		block.average_efficiency = flt(sum(rated) / len(rated), 2) if rated else None
+		for field in ("operating_hr", "idle_hr", "down_hr", "mobilization_hr"):
+			block[field] = flt(block[field], 2)
+		block.remarks = "; ".join(dict.fromkeys(block.remarks))
+		out.append(block)
+	return out
+
+
+def _dr_fuel(row):
+	"""Fuel of one machine for the DR Summary. Fuel efficiency = actual ÷ expected fuel (100% = on
+	standard), which is Excel's hourly ÷ standard consumption for engine-hour rows."""
+	if not row:
+		return frappe._dict()
+	actual, expected = flt(row.get("actual_fuel")), flt(row.get("expected_fuel"))
+	return frappe._dict(
+		taken=actual,
+		reading_diff=flt(row.get("traveling_hr")),
+		reading_type=row.get("reading_type") or "Hour",
+		consumption=flt(row.get("actual_hourly_consumption")),
+		standard=flt(row.get("standard_rate")),
+		efficiency=flt(actual / expected * 100, 2) if expected else None,
+	)
+
+
 def _copy_child_values(row):
 	values = {}
 	for fieldname in [field.fieldname for field in frappe.get_meta(row.doctype).fields]:
@@ -2529,6 +2876,10 @@ def get_project_defaults(project=None, report_date=None):
 	_set_project_value(values, "contractor", master.get("contractor"))
 	_set_project_value(values, "consultant", master.get("consultant") or monthly.get("consultant") or operational.get("consultant") or weekly.get("consultant"))
 	_set_project_value(values, "client", master.get("client") or monthly.get("client") or operational.get("client") or weekly.get("client"))
+	# the project's own Client / Consultant win over the plans and variations
+	_set_project_value(values, "client", project_doc.get("custom_client") or project_doc.get("customer"))
+	_set_project_value(values, "consultant", project_doc.get("custom_consultant"))
+	_set_project_value(values, "company", project_doc.get("company"))
 	_set_project_value(values, "reporting_from", master.get("start_date") or operational.get("start_date"))
 	_set_project_value(values, "reporting_to", master.get("end_date") or operational.get("end_date"))
 

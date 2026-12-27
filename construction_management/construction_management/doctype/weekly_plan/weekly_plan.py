@@ -7,9 +7,11 @@ from frappe.model.document import Document
 from frappe.utils import add_days, cint, date_diff, flt, getdate
 
 from construction_management.construction_management.doctype.master_plan.master_plan import (
+	_collect_holiday_dates,
 	_non_working_date_set,
-	recompute_working_days,
+	_resolve_country,
 	_weekly_off_date_set,
+	recompute_working_days,
 )
 from construction_management.construction_management.doctype.monthly_plan.monthly_plan import (
 	spread_over_days,
@@ -17,6 +19,68 @@ from construction_management.construction_management.doctype.monthly_plan.monthl
 
 # Daily Task Workload / Cashflow / Machinery Workload only have day_1..day_7.
 MAX_DAYS = 7
+
+
+def resolve_holiday_list(holiday_list=None, project=None):
+	"""The plan's Holiday List, else the project's, else the company's default."""
+	if holiday_list:
+		return holiday_list
+	if project:
+		meta = frappe.get_meta("Project")
+		fields = [f for f in ("holiday_list", "company") if meta.has_field(f)]
+		values = frappe.db.get_value("Project", project, fields, as_dict=True) if fields else None
+		if values and values.get("holiday_list"):
+			return values.holiday_list
+		company = values.get("company") if values else None
+		if company and frappe.get_meta("Company").has_field("default_holiday_list"):
+			return frappe.get_cached_value("Company", company, "default_holiday_list")
+	return None
+
+
+@frappe.whitelist()
+def get_holiday_rows(start_date, end_date, holiday_list=None, project=None):
+	"""Holidays (from the ERPNext Holiday List, else the country's public holidays) and weekly
+	offs (Sundays) of the window as Holidayss rows. With these rows loaded the calendar counts
+	only the table, so removing a row (a Sunday too) makes that day a working day."""
+	if not start_date or not end_date:
+		return []
+	start_date, end_date = getdate(start_date), getdate(end_date)
+	holiday_list = resolve_holiday_list(holiday_list, project)
+	country = _resolve_country(holiday_list)
+	_holidays, weekly_off_dates, rows, _offs = _collect_holiday_dates(country, start_date, end_date, holiday_list)
+	out = [
+		{"day_type": "Sunday", "holiday_name": _(d.strftime("%A")), "from_date": d, "to_date": d}
+		for d in weekly_off_dates
+		if start_date <= d <= end_date
+	]
+	out += [
+		{"day_type": "Holiday", "holiday_name": r.get("description") or _("Holiday"), "from_date": r["holiday_date"], "to_date": r["holiday_date"]}
+		for r in rows
+		if start_date <= getdate(r["holiday_date"]) <= end_date and getdate(r["holiday_date"]) not in weekly_off_dates
+	]
+	out.sort(key=lambda r: r["from_date"])
+	for row in out:
+		row.update({"total": 1, "month": getdate(row["from_date"]).month, "from_date": str(row["from_date"]), "to_date": str(row["to_date"])})
+	return out
+
+
+def non_working_days(holiday_rows, start_date, end_date, from_table=False, weekly_off=None):
+	"""Days off of a window: the holiday rows, plus the weekly offs (Sunday) unless the table was
+	loaded from the Holiday List (``from_table``), in which case the rows alone decide."""
+	holidays = [
+		{
+			"day_type": h.get("day_type") or "Holiday",
+			"from_date": str(h.get("from_date")),
+			"to_date": str(h.get("to_date") or h.get("from_date")),
+		}
+		for h in holiday_rows or []
+		if h.get("from_date")
+	]
+	off = _non_working_date_set(holidays)
+	if not cint(from_table):
+		offs = {w.strip() for w in (weekly_off or "Sunday").split(",") if w.strip()} or {"Sunday"}
+		off |= _weekly_off_date_set(offs, start_date, end_date)
+	return off
 
 
 def _validate_window(start_date, end_date):
@@ -96,6 +160,8 @@ def _planned_by_task(detail):
 class WeeklyPlan(Document):
 	def validate(self):
 		_validate_window(self.start_date, self.end_date)
+		self._set_client()
+		self._load_holidays()
 		self._validate_tasks()
 		planned = _planned_by_task(self.weekly_plan_detail)
 		for row in self.daily_task_manpower_scheduling or []:
@@ -103,6 +169,27 @@ class WeeklyPlan(Document):
 		for row in self.daily_task_material_scheduling or []:
 			calc_material_row(row, planned.get(row.task_id))
 		self._rebuild_resource_distribution(planned)
+
+	def _set_client(self):
+		"""Client and consultant come from the project (Client, else the ERPNext Customer)."""
+		if not self.project:
+			return
+		project = frappe.get_cached_doc("Project", self.project)
+		client = project.get("custom_client") or project.get("customer")
+		if client and self.meta.has_field("client"):
+			self.client = client
+		if project.get("custom_consultant") and self.meta.has_field("consultant") and not self.consultant:
+			self.consultant = project.custom_consultant
+
+	def _load_holidays(self):
+		"""A new plan with an empty holiday table gets the Holiday List's holidays and Sundays."""
+		if not self.is_new() or self.get("holiday") or not self.start_date or not self.end_date:
+			return
+		if not self.meta.has_field("holidays_from_table"):
+			return
+		for row in get_holiday_rows(self.start_date, self.end_date, self.get("holiday_list"), self.project):
+			self.append("holiday", row)
+		self.holidays_from_table = 1
 
 	def _rebuild_resource_distribution(self, planned):
 		"""Rebuild every derived day table (task workload/cashflow, equipment hours, manpower and
@@ -124,6 +211,7 @@ class WeeklyPlan(Document):
 			material=rows("daily_task_material_scheduling"),
 			working_hour_per_day=self.working_hour_per_day,
 			day_tables={t[0]: rows(t[0]) for t in EDITABLE_DAY_TABLES},
+			holidays_from_table=self.get("holidays_from_table"),
 		)
 		for fieldname, key in (
 			("daily_task_workload", "workload"),
@@ -418,7 +506,7 @@ def _rows_arg(value):
 def get_weekly_plan_data(
 	monthly_plan=None, start_date=None, end_date=None, weekly_plan=None,
 	detail=None, holidays=None, machinery=None, manpower=None, material=None,
-	working_hour_per_day=None, day_tables=None,
+	working_hour_per_day=None, day_tables=None, holidays_from_table=None,
 ):
 	"""Distribute Weekly Plan tasks (weekly_plan_detail) across the selected date window.
 
@@ -465,10 +553,12 @@ def get_weekly_plan_data(
 		for h in holiday_rows_in
 		if h.from_date
 	]
-	# include weekly offs (Sundays) in non-working set
-	weekly_offs = {w.strip() for w in (getattr(wp, 'weekly_off', None) or 'Sunday').split(',') if w.strip()} or {'Sunday'}
-	sundays = _weekly_off_date_set(weekly_offs, start_date, end_date)
-	non_working = _non_working_date_set(holidays) | sundays
+	# weekly offs (Sundays) count unless the holiday table was loaded from the Holiday List
+	if holidays_from_table is None:
+		holidays_from_table = wp.get("holidays_from_table")
+	non_working = non_working_days(
+		holidays, start_date, end_date, holidays_from_table, getattr(wp, "weekly_off", None)
+	)
 	workload = []
 	cashflow = []
 	for row in detail:

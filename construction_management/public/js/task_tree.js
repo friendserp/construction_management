@@ -468,6 +468,96 @@ frappe.provide("frappe.treeview_settings");
 
 	settings.on_get_node = watch_tree;
 
+	// ── drag and drop: reorder pay items and groups (the BOQ order, lft) ──────────────────
+
+	function node_of(el) {
+		const tree = cur_tree;
+		if (!tree || !el) return null;
+		const $link = $(el).closest(".tree-link");
+		const data_node = $link.data("node");
+		if (data_node) return data_node;
+		return Object.values(tree.nodes || {}).find((n) => n.$tree_link && n.$tree_link[0] === $link[0]) || null;
+	}
+
+	const can_drag = (node) => node && !node.is_root && !is_operation(node) && frappe.model.can_write("Task");
+
+	function drop_position(node, event, link) {
+		// a group's right half = "move inside", else before / after by the vertical half
+		const rect = link.getBoundingClientRect();
+		if (is_group_node(node) && !node.is_root && event.clientX > rect.left + rect.width * 0.6) return "inside";
+		return event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+	}
+
+	function clear_drop_marks($body) {
+		$body.find(".boq-drop-before, .boq-drop-after, .boq-drop-inside").removeClass(
+			"boq-drop-before boq-drop-after boq-drop-inside"
+		);
+	}
+
+	function bind_drag(treeview) {
+		const $body = $(treeview.body);
+		let dragged = null;
+		$body
+			.off(".boqDrag")
+			.on("mouseenter.boqDrag", ".tree-link", function () {
+				const node = node_of(this);
+				if (can_drag(node)) this.setAttribute("draggable", "true");
+			})
+			.on("dragstart.boqDrag", ".tree-link", function (e) {
+				dragged = node_of(this);
+				if (!can_drag(dragged)) {
+					dragged = null;
+					e.preventDefault();
+					return;
+				}
+				e.originalEvent.dataTransfer.effectAllowed = "move";
+				e.originalEvent.dataTransfer.setData("text/plain", dragged.label);
+				$(this).addClass("boq-dragging");
+			})
+			.on("dragend.boqDrag", ".tree-link", function () {
+				$(this).removeClass("boq-dragging");
+				clear_drop_marks($body);
+				dragged = null;
+			})
+			.on("dragover.boqDrag", ".tree-link", function (e) {
+				const target = node_of(this);
+				if (!dragged || !target || target === dragged || target.is_root || is_operation(target)) return;
+				e.preventDefault();
+				e.originalEvent.dataTransfer.dropEffect = "move";
+				clear_drop_marks($body);
+				$(this).addClass(`boq-drop-${drop_position(target, e.originalEvent, this)}`);
+			})
+			.on("dragleave.boqDrag", ".tree-link", function () {
+				$(this).removeClass("boq-drop-before boq-drop-after boq-drop-inside");
+			})
+			.on("drop.boqDrag", ".tree-link", function (e) {
+				e.preventDefault();
+				const target = node_of(this);
+				const moving = dragged;
+				clear_drop_marks($body);
+				if (!moving || !target || target === moving || target.is_root || is_operation(target)) return;
+				const position = drop_position(target, e.originalEvent, this);
+				const old_parent = moving.parent_node;
+				const new_parent = position === "inside" ? target : target.parent_node;
+				frappe
+					.call({
+						method: NS + "move_task",
+						args: { task: moving.label, target: target.label, position },
+						freeze: true,
+						freeze_message: __("Moving..."),
+					})
+					.then(() => {
+						frappe.show_alert({ message: __("Moved {0}", [moving.label]), indicator: "green" }, 3);
+						reload_group(new_parent);
+						if (old_parent && old_parent !== new_parent) {
+							reload_group(old_parent);
+							refresh_totals(old_parent);
+						}
+						refresh_totals(new_parent);
+					});
+			});
+	}
+
 	// the Add Task dialog
 	settings.fields = [
 		boq_fields()[0],
@@ -652,6 +742,11 @@ frappe.provide("frappe.treeview_settings");
 			.boq-tree-header .boq-pay { color: inherit; }
 			.boq-task-tree .tree li.boq-search-hidden { display: none !important; }
 			.boq-task-tree .tree .boq-search-hit > .tree-link { background: var(--yellow-50, #fffbea); }
+			.boq-task-tree .tree .tree-link[draggable="true"] { cursor: grab; }
+			.boq-task-tree .tree .tree-link.boq-dragging { opacity: 0.45; }
+			.boq-task-tree .tree .tree-link.boq-drop-before { box-shadow: inset 0 2px 0 var(--primary, #2490ef); }
+			.boq-task-tree .tree .tree-link.boq-drop-after { box-shadow: inset 0 -2px 0 var(--primary, #2490ef); }
+			.boq-task-tree .tree .tree-link.boq-drop-inside { background: var(--blue-50, #e8f2fd); outline: 1px dashed var(--primary, #2490ef); }
 
 			@media (max-width: 1199px) { .boq-cell-cbd { display: none; } }
 			@media (max-width: 991px) { .boq-cell-rate, .boq-cell-unit { display: none; } }
@@ -745,6 +840,7 @@ frappe.provide("frappe.treeview_settings");
 		inject_styles();
 		$(treeview.parent).addClass("boq-task-tree");
 		add_header(treeview);
+		bind_drag(treeview);
 
 		$(treeview.body)
 			.off("click.boqCbd")

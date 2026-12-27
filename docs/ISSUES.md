@@ -119,6 +119,7 @@ Status: `[ ]` open · `[x]` done. IDs are stable; reference them in commits (e.g
     - "Get from Monthly Plan" fills `weekly_plan_detail` from `weekly_task_workload.week_N`
     - warn when Σ planned > remaining qty
 - [ ] **WP-6 (P1) The weekly off is hard-coded to Sunday.** Python reads `wp.weekly_off`, which doesn't exist, so it falls back to Sunday, and the JS hard-codes `weekday === 0`. Add a `weekly_off` field (inherited from the Monthly or Master Plan) and use it in both places.
+  - Partly done 2026-12-27: plans loaded from the Holiday List (`holidays_from_table`) take Sundays from the table rows, so a removed Sunday is a working day (`non_working_days` / `wp_day_off`). Plans without the flag still hard-code Sunday.
 - [x] **WP-7 (P2)** JS handlers are registered on `"Weekly Plan Holiday"`, but the table doctype is `Holidayss`, so editing holidays never re-renders the calendar. Rename the handler. ✅ 2026-12-13: handlers registered on `Holidayss`, guarded to Weekly Plan forms.
 - [ ] **WP-8 (P2)** Weekly Plan `validate()` only fixes holiday totals. Also validate:
   - every task belongs to `project`
@@ -213,7 +214,8 @@ The intended model, from the CBD:
 - [x] **DM-4 (P0) Duplicate reports for the same day are allowed** (two exist for 2026-11-26), which double-counts "previous" values once both are submitted. **Fix:** validate one non-cancelled report per (project, report_date), or per (project, report_date, shift) if both shifts are real.
   - ✅ Done 2026-12-12: `_validate_unique_report()`, one report per project/date/shift (Both clashes with anything). `DM-00005` and `DM-00006` (both 26 Nov, Day) must be merged or one deleted.
 
-- [ ] **DM-5 (P0) Structure income has no history.** Structure Income and Sub rows always use `previous = 0`, `to_date = today`. Apply `_previous_values` to them as well, keyed by task.
+- [x] **DM-5 (P0) Structure income has no history.** Structure Income and Sub rows always use `previous = 0`, `to_date = today`. Apply `_previous_values` to them as well, keyed by task.
+  - ✅ Done 2026-12-27: Detail Revenue takes previous qty / amount of Structure Income and Sub from earlier submitted reports (`_with_previous`).
 - [ ] **DM-6 (P1) Submitting a report doesn't feed back to the plans.** `on_submit` only sets the status, so Task to-date qty, the Weekly Plan's executed columns and the Master Plan's `executed_qty` never see site progress. **Fix:** on submit and cancel, recompute `Task.custom_todate_exexuted_qty` / `custom_todate_executed_amount` from submitted Daily Monitoring (and Timesheets if they are kept). Resolve DM-3 first.
 - [x] **DM-7 (P1) Seeding can produce rows that can't be saved.** `get_daily_seed` falls back to `plate_no = Machinery name` when there's no matching Equipment Master, but `validate` requires the plate to exist in Equipment Master, so the save fails. It also reads `row.working_hour` from Daily Task Machinery Scheduling (no such field; always 0). **Fix:** leave `plate_no` empty with a warning, and use `equipment_hour`.
   - ✅ Done: planned hours come from `equipment_hour`; the plate is the planned one, else looked up in Equipment Master by type. If none is found the row stays without a plate and the save asks for one.

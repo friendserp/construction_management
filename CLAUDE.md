@@ -61,6 +61,8 @@ Whitelisted method paths follow the usual pattern `construction_management.<modu
 
 A project's BOQ is the ERPNext **Task tree**: group tasks are bills or sections, leaf tasks are pay items. Planning code generally reads only leaf tasks (`is_group = 0`, `status != Cancelled`).
 
+**BOQ order = nested-set order (`lft`).** The tree, the Weekly Plan picker, Daily Monitoring and the IPC list tasks by `lft`. Drag and drop in the tree (`task_tree.move_task`: before / after a row, or onto a group's right half = inside) reorders by renumbering `lft`/`rgt` inside the moved task's top-level tree only (top-level tasks of a project can be swapped only when their ranges are adjacent). `rebuild_tree` would reset the order to name order: don't run it on Task.
+
 Task custom fields used across the app:
 
 | Field | Meaning |
@@ -89,7 +91,7 @@ Task custom fields used across the app:
 
 The two to-date fields are recomputed by `task_hooks.update_task_todate_values` from submitted Timesheet Details (`custom_todate_executed_qty`, `custom_todate_executed_amt`).
 
-**Project** custom fields used: `project_commencement_date`, `revised_completion_date`, `contract_period_in_days`, `revised_contract_amount`, `custom_consultant`, plus many `custom_*` cost roll-up fields. Timesheet has `custom_weekly_action_plan`.
+**Project** custom fields used: `project_commencement_date`, `revised_completion_date`, `contract_period_in_days`, `revised_contract_amount`, `custom_consultant`, `custom_client` (Link Customer: Weekly Plan, Daily Monitoring and the prints take the client from it, else from ERPNext's `customer`), plus many `custom_*` cost roll-up fields. Timesheet has `custom_weekly_action_plan`.
 
 > ⚠️ **Where these fields live.** The Task and Project custom fields and property setters ship as **fixtures** (`construction_management/fixtures/`, filters in `hooks.py`; HRMS's `total_expense_claim` is excluded). Timesheet / Timesheet Detail fields are **not** exported and exist only in the site database. Re-run `bench --site klc export-fixtures --app construction_management` after changing those fields in the Desk. ERPNext's `task.json` was once edited by hand on the dev bench to add four BOQ fields; that edit was reverted (backup: `erpnext-task-json-local-edit.patch` in the bench root) because it clashes with the fixtures on migrate. Do not edit ERPNext core.
 
@@ -177,7 +179,9 @@ Machinery, manpower and material use `Task *Scheduling` and `Weekly * Workload/C
 
 ### Weekly Plan
 
-Header: `project`, `week` (Week 1–6), `start_date`/`end_date`, `working_hour_per_day`.
+Header: `project`, `week` (Week 1–6), `start_date`/`end_date`, `working_hour_per_day`; `client` / `consultant` come from the project (`_set_client`).
+
+- **Holidays**: a new plan (empty table) gets the holidays of the Holiday List (`holiday_list`, else the project's, else the company default; no list → the country's public holidays) **and the Sundays** as `Holidayss` rows (`get_holiday_rows`; form: "Load Holidays & Sundays" under the table, also on a date / list change), and `holidays_from_table = 1`. From then on **only the rows are days off**: deleting a row, a Sunday too, makes it a working day. Plans without the flag keep the old rule (rows + Sunday). The rule lives in `weekly_plan.non_working_days` (server, used by `weekly_progress.week_days` too) and `wp_day_off` (JS).
 
 - **Add Tasks** (form button, and "Add Multiple Tasks" under the Tasks table) opens a picker of the project's pay items (`get_task_picker`: BOQ order, grouped by bill, with done-to-date from submitted Daily Monitoring and what remains). Tick many rows and type each planned qty; rows already in the plan are hidden. Afterwards it offers to load manpower and material from the CBDs.
 - Tasks can also be entered one at a time in `weekly_plan_detail` (activity → Task; `activity_name`, `uom`, `quantity` and `rate` are fetched client-side from the Task custom fields; `planned_amount = planned × rate`).
@@ -189,7 +193,7 @@ Header: `project`, `week` (Week 1–6), `start_date`/`end_date`, `working_hour_p
 
 Quirks:
 
-- There is **no `monthly_plan` link field** and no `weekly_off` field. The code falls back to Sunday through `getattr`.
+- There is **no `monthly_plan` link field** and no `weekly_off` field. Without `holidays_from_table` the code falls back to Sunday through `getattr`.
 - The JS registers handlers on a doctype "Weekly Plan Holiday", but the table is `Holidayss`, so those handlers never fire.
 - `daily_monitoring.get_project_defaults` reads plan rows through `_project_row`, which asks only for fields the doctype has (dev's DB has a stale `Weekly Plan.monthly_plan` column; servers don't) and returns an empty row for a missing doctype.
 
@@ -213,7 +217,7 @@ Daily Cost Report (HR) ──► Manpower;  Stock Entry (Material Issue) ──�
 
 - **Work Evaluation** (typed): one row per machine and time slot, with machinery, plate, task, stations, start/end time, OID status (Operational/Idle/Down/Mobilization) plus reason, planned hour, actual qty, standard output and price share. The code computes hours, availability, utilization, expected qty and efficiency.
   - The machinery and plate pick lists show only equipment whose `Equipment Master.location` is the report's project (`machinery_query` / `equipment_query`; the plate sets the machinery through `plate_machinery`). The Plate Number data column is hidden in the grid (the plate link shows it); the HTML table still shows it.
-  - **Availability and utilization are per machine**, not per task: `_set_machine_availability` (JS `set_machine_availability`) gives every row of one plate the machine's figures for the day (hours summed, planned = the machine's planned hours). The HTML table shows them as % in one merged cell per machine (`merge.tail_columns`).
+  - **Availability and utilization are per machine**, not per task: `_set_machine_availability` (JS `set_machine_availability`) gives every row of one plate the machine's figures for the day (hours summed, planned = the machine's planned hours). The HTML table shows them as % in one merged cell per machine (`merge.tail_columns`, moved back by `with_hauling_columns` when truck columns are added); the HTML tables list all rows of one machine together (`group_by_machine`) so non-adjacent rows still merge.
   - **Planned hours are per machine** too: every row of a plate carries the machine's planned hours for the day (`_sync_machine_planned_hours`, JS `sync_machine_planned_hours`; the largest wins). Editing one row's planned hour copies it to the plate's other rows, and a row given a plate that already has planned hours takes them. OID `planned_oh` and the HTML grand total count them once per machine; Load Planned Day gives each row the machine's total over its tasks. The HTML table merges the planned hour cell per machine and shows efficiency as %.
   - **Dump trucks** (machinery name contains "dump"): Excel "Basic Eva." D/Truck formula. Start / End Station is the dumping section; the row adds Loading Station, Offset, L+UL time and Capacity (defaults from the activity) and computes Hauling Distance (round trip), Speed (5 / 10 / 15 km/hr) and `standard_output = capacity ÷ (distance ÷ speed + L+UL)` (`_apply_hauling`, JS `apply_hauling`). These fields show only on truck rows, and the HTML table adds the hauling columns only when it has a truck.
   - **Work Operation** (`construction_management/doctype/work_operation`) is one document per pay item (named after the Task). Its **Operations** child table (`Work Operation Item`) splits the pay item into operations (e.g. backfill = Production + Loading + Hauling + Placing), each with a `price_share`, a `standard_output`, the usual `machinery` and a "support" tick (share 0, e.g. roller behind the grader). The shares add up to the unit rate (`validate` throws above it; the form shows the total and what is still to assign), as in the field Excel's operation table. "Get Operations from CBD" fills the table from the CBD machinery lines. Weekly Plan machine rows link the **child row** (`operation` → `Work Operation Item`) through the custom `operation_query`; an operation in use cannot be removed from the table. Work Evaluation rows have **no operation field**: the task decides.
@@ -221,12 +225,19 @@ Daily Cost Report (HR) ──► Manpower;  Stock Entry (Material Issue) ──�
   - Each machine records only **its own** output on its operation. On a pay item that has operations, the operation of the row's machine type sets `price_share` and the default `standard_output`; a machine type with no operation there keeps its price share. Pay items without operations use the whole unit rate.
   - A task's executed qty = Σ (actual qty × price share) ÷ unit rate (`executed_equivalent_qty`, mirrored in the JS). Without operations that is the plain sum of machine qty.
 - **Physical Progress**: `executed_qty` comes from Work Evaluation and `planned_qty` from the seed. Type it in only for tasks that no machine covers.
+- **List All Pay Items** (`list_all_pay_items`, default on): every save adds the missing open pay items in BOQ order (`_fill_all_pay_items`), as in the Excel: structure items to Structure Income, the rest to Physical Progress, so Detail Revenue and Plan vs Accomplishment show every bill. Work Evaluation is never filled. Task values are read in one query (`_task_values`). Structure Income previous / to date come from earlier submitted reports (DM-5, `_with_previous`).
+- **Fuel**: unit Litre; `reading_type` Hour (engine hours, standard Lit/Hr, expected = standard × hours) or Km (Light Vehicle / Trucks, standard Km/Lit, expected = km ÷ standard). Discrepancy % = (actual − expected litres) ÷ expected for both, so over-use is positive. The previous reading, reading type, standard rate and unit price carry over from the plate's last submitted report; an Hour row without readings takes the OID operating hours (`_fill_fuel_defaults`). "Fuel Evaluation" HTML = Excel "Fuel Eva".
+- **Sub Work Evaluation**: `machinery` and `plate_number` are typed (the subcontractor's own machines); the Equipment Master link `plate_no` is hidden.
+- **RCP Production tab** (Excel "RCP Prodn." / "Pipe Pro. Sum"): `daily_rcp_production` (per pipe type: this day, unit rate → amount, std cement = this day × `cement_factor`, discrepancy = actual ÷ std), `daily_steel_cage` (per pipe type and Inner / Outer, keyed `row_key`; rebar Ø8 / Ø6 the same way) and the derived `pipe_summary` (expected, previous, this period, to date, remaining; every pipe type produced so far). Previous comes from earlier submitted reports; total qty, rate and factors carry over (`_calculate_rcp_production`; JS `calc_rcp_row` / `calc_steel_cage_row`).
 - **OID**: grouped by plate from Work Evaluation. Only payable idle and remarks are kept from what was typed.
 - **Equipment Expense**: OID hours are copied in. Rental rates (op/idle) and the equipment details are typed. A plate with no Work Evaluation row stays fully manual.
 - **Manpower / Material**: rows from the Daily Cost Report and Stock Entries are merged in on every save (`_merge_cost_rows`, keyed by labor; item_code or material). A matched row keeps what the source doesn't bring (planned qty, standard consumption, overtime, pension). Overtime, pension, balances and standard consumption are typed.
 - **Typed only**: Structure Income (+ Sub; Bill 6/7), Sub Work Evaluation, Fuel ("Copy Equipment to Fuel" copies the plates), Service, Subcontract, St Sub Expense, Sub Expense, Issues, certified amounts (Payment vs Accomplishment), price adjustment % (Plan vs Accomplishment).
 
 **Derived tabs** (read-only, rebuilt on every validate by `_run_calculations`): Detail Revenue, Detail Expense, Income Expense Summary, Plan vs Accomplishment, Totals, DR Summary.
+
+- **DR Summary** = the day's totals plus the Excel "DR Summery" per-machine table (`dr_summary_blocks`, mirrored in JS): one block per plate from Work Evaluation + Sub Work Evaluation with each work row (hours, qty, actual / expected output, efficiency), the machine's fuel (taken, reading difference, consumption, standard, fuel efficiency = actual ÷ expected litres) and its Operation / Idle / Down / Mobilization totals and average efficiency.
+- **Print format "Daily Report Summary"** (`construction_management/print_format/daily_report_summary/`, KLC style like the IPC prints) calls `dr_summary_blocks` (registered under `jinja.methods` in `hooks.py`). Daily Monitoring has a `company` (from the project) for the letter head, which fails without one.
 
 - "Previous" / "to-date" values come from `_previous_values()`: a SQL sum over **submitted** Daily Monitoring docs of the same project with an earlier `report_date`, keyed by task / plate_no / labor / material / description. Ordering by `report_date` matters. Backdating a report changes later ones only when they are re-saved.
 - Seeding:

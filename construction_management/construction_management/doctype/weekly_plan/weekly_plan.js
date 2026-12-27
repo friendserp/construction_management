@@ -403,12 +403,23 @@ frappe.ui.form.on("Weekly Plan", {
 		}
 		render_wp_calendar_matrix(frm);
 		if (frm.doc.name && !frm.is_new() && frm.doc.start_date) schedule_plan_reload(frm);
+		if (frm.is_new() && frm.doc.start_date && frm.doc.end_date && !(frm.doc.holiday || []).length) {
+			load_holiday_rows(frm, false);
+		}
+	},
+	holiday_list(frm) {
+		if (frm.doc.start_date && frm.doc.end_date) load_holiday_rows(frm, true);
 	},
 	after_save(frm) {
 		// The server rebuilt the day tables while saving; refresh renders them.
 	},
 
 	refresh(frm) {
+		if (frm.doc.docstatus === 0 && frm.fields_dict.holiday) {
+			frm.fields_dict.holiday.grid.add_custom_button(__("Load Holidays & Sundays"), () =>
+				load_holiday_rows(frm, true)
+			);
+		}
 		const allowed = () => wp_detail_task_names(frm);
 		frm.set_query("activity", "weekly_plan_detail", function () {
 			return {};
@@ -491,6 +502,7 @@ function fetch_weekly_plan(frm, silent) {
 				holidays: JSON.stringify(wp_rows(frm.doc.holiday, [
 					"day_type", "holiday_name", "from_date", "to_date", "total", "month",
 				])),
+				holidays_from_table: cint(frm.doc.holidays_from_table),
 				machinery: JSON.stringify(wp_rows(frm.doc.daily_task_machinery_scheduling, [
 					"task_id", "task_name", "id_mac", "plate_no", "standard", "utilization",
 					"qty_task", "equipment_hour", "rental_rate",
@@ -657,11 +669,9 @@ function render_wp_calendar_matrix(frm) {
 	let holidays = 0;
 	days.forEach((d) => {
 		const t = types[d.date];
-		if (d.weekday === 0 || t === "Sunday") {
-			sundays += 1;
-		} else if (t && t !== "Sunday") {
-			holidays += 1;
-		}
+		const off = wp_day_off(frm, d, types);
+		if (off === "sunday") sundays += 1;
+		else if (off === "holiday") holidays += 1;
 	});
 	const workingDays = calendarDays - sundays - holidays;
 	const wh = flt(frm.doc.working_hour_per_day) || 8;
@@ -669,19 +679,11 @@ function render_wp_calendar_matrix(frm) {
 
 	const rowsHtml =
 		rowHtml(__("Calendar Days"), () => 1) +
-		rowHtml(__("Sundays"), (d) => (d.weekday === 0 ? 1 : 0)) +
-		rowHtml(__("Holidays"), (d) => {
-			const t = types[d.date];
-			return d.weekday === 0 ? 0 : t && t !== "Sunday" ? 1 : 0;
-		}) +
+		rowHtml(__("Sundays"), (d) => (wp_day_off(frm, d, types) === "sunday" ? 1 : 0)) +
+		rowHtml(__("Holidays"), (d) => (wp_day_off(frm, d, types) === "holiday" ? 1 : 0)) +
 		rowHtml(
 			__("Working Days"),
-			(d) => {
-				const t = types[d.date];
-				const isSun = d.weekday === 0 || t === "Sunday";
-				const isHol = t && t !== "Sunday";
-				return isSun || isHol ? 0 : 1;
-			},
+			(d) => (wp_day_off(frm, d, types) ? 0 : 1),
 			{ cellStyle: "color:#0a7d33;font-weight:600", totalStyle: "color:#0a7d33" }
 		);
 
@@ -743,12 +745,7 @@ function build_equipment_workload_from_sched(frm, force) {
 	if (!frm.doc.start_date || !frm.doc.end_date) return;
 	const days = period_days(frm.doc.start_date, frm.doc.end_date);
 	const types = day_type_map(frm.doc.holiday);
-	const working = days.filter(d => {
-		const t = types[d.date];
-		const isSun = d.weekday === 0 || t === "Sunday";
-		const isHol = t && t !== "Sunday";
-		return !isSun && !isHol;
-	});
+	const working = days.filter((d) => !wp_day_off(frm, d, types));
 	const existing = frm.doc.daily_machinery_workload || [];
 	if (!force && existing.length) {
 		// update planned totals/costs from sched without overwriting day edits
@@ -1034,6 +1031,44 @@ function period_days(start, end) {
 		guard++;
 	}
 	return out;
+}
+
+// "sunday", "holiday" or null (working). Once the table was loaded from the Holiday List
+// (holidays_from_table) only its rows count, so a removed Sunday row is a working day.
+function wp_day_off(frm, d, types) {
+	const t = types[d.date];
+	if (t === "Sunday" || (!cint(frm.doc.holidays_from_table) && d.weekday === 0)) return "sunday";
+	return t ? "holiday" : null;
+}
+
+function load_holiday_rows(frm, ask) {
+	if (!frm.doc.start_date || !frm.doc.end_date) {
+		frappe.msgprint(__("Please set the Start Date and End Date first."));
+		return;
+	}
+	const run = () =>
+		frappe.call({
+			method: `${NS}.get_holiday_rows`,
+			args: {
+				start_date: frm.doc.start_date,
+				end_date: frm.doc.end_date,
+				holiday_list: frm.doc.holiday_list || null,
+				project: frm.doc.project || null,
+			},
+			callback(r) {
+				frm.clear_table("holiday");
+				(r.message || []).forEach((h) => Object.assign(frm.add_child("holiday"), h));
+				frm.refresh_field("holiday");
+				frm.set_value("holidays_from_table", 1);
+				render_wp_calendar_matrix(frm);
+				if (frm.doc.name && !frm.is_new()) schedule_plan_reload(frm);
+			},
+		});
+	if (ask && (frm.doc.holiday || []).length) {
+		frappe.confirm(__("Replace the holiday table with the Holiday List's holidays and Sundays?"), run);
+	} else {
+		run();
+	}
 }
 
 function day_type_map(holiday_rows) {

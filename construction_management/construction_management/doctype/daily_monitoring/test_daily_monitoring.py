@@ -52,6 +52,12 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	get_daily_costs,
 	get_daily_seed,
 	get_task_options,
+	_calculate_rcp_production,
+	_calculate_rcp_row,
+	_calculate_steel_cage_row,
+	_fill_all_pay_items,
+	_fill_fuel_defaults,
+	dr_summary_blocks,
 )
 
 DM = "construction_management.construction_management.doctype.daily_monitoring.daily_monitoring"
@@ -1078,6 +1084,98 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual(row.amount, 60.0)
 		self.assertEqual(row.to_date_qty, 50.0)
 		self.assertEqual(row.to_date_amount, 75.0)
+
+	def test_fuel_row_by_km(self):
+		# Km rows: standard in Km/Lit, expected fuel = km / standard, actual rate = km / litres
+		row = frappe._dict(reading_type="Km", previous_engine_hr=1000, current_engine_hr=1120, standard_rate=4, actual_fuel=40)
+		_calculate_fuel_row(row)
+		self.assertEqual((row.traveling_hr, row.expected_fuel, row.actual_hourly_consumption), (120.0, 30.0, 3.0))
+		# discrepancy on litres (actual vs expected), so over-use is positive for Km and Hour rows alike
+		self.assertEqual(row.fuel_discrepancy_pct, 33.33)
+
+	def test_fuel_defaults_carry_over(self):
+		row = frappe._dict(equipment_group="Trucks")
+		_fill_fuel_defaults(row, {"current_engine_hr": 5000, "standard_rate": 3.5, "unit_price": 90})
+		self.assertEqual((row.reading_type, row.previous_engine_hr, row.standard_rate, row.unit_price), ("Km", 5000, 3.5, 90))
+		dozer = frappe._dict(equipment_group="Dozer")
+		_fill_fuel_defaults(dozer, {}, operating_hours=7.5)
+		self.assertEqual((dozer.reading_type, dozer.traveling_hr), ("Hour", 7.5))
+
+	def test_rcp_production_rows(self):
+		row = _calculate_rcp_row(frappe._dict(previous_qty=10, this_day_qty=4, unit_rate=1000, cement_factor=0.33 * 4.4, actual_cement=6.4))
+		self.assertEqual((row.to_date_qty, row.amount, row.std_cement), (14.0, 4000.0, 5.808))
+		self.assertEqual(row.cement_discrepancy_pct, 110.19)
+		cage = _calculate_steel_cage_row(frappe._dict(this_day_qty=2, unit_rate=50, rebar8_factor=4.258333, rebar6_factor=18, actual_rebar8=9, actual_rebar6=36))
+		self.assertEqual((cage.to_date_qty, cage.amount, cage.std_rebar8, cage.std_rebar6), (2.0, 100.0, 8.5167, 36.0))
+		self.assertEqual((cage.rebar8_discrepancy_pct, cage.rebar6_discrepancy_pct), (105.67, 100.0))
+
+	def test_pipe_summary(self):
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.update({"project": "_Test RCP", "report_date": "2027-01-10"})
+		doc.append("daily_rcp_production", {"pipe_type": '42"', "total_qty": 100, "this_day_qty": 5, "unit_rate": 10})
+		previous = {'42"': frappe._dict(previous_qty=20), '48"': frappe._dict(previous_qty=7)}
+		last = {'48"': frappe._dict(pipe_type='48"', total_qty=50, unit_rate=12), '42"': frappe._dict(pipe_type='42"', total_qty=100)}
+		with patch(f"{DM}._previous_values", side_effect=lambda p, d, table, *a, **k: previous if "RCP" in table else {}), patch(
+			f"{DM}._last_rows", side_effect=lambda doc, table, *a: last if "RCP" in table else {}
+		), patch(f"{DM}._refresh_previous", return_value=True):
+			_calculate_rcp_production(doc)
+		row = doc.daily_rcp_production[0]
+		self.assertEqual((row.previous_qty, row.to_date_qty, row.amount), (20, 25, 50))
+		summary = {r.pipe_type: r for r in doc.pipe_summary}
+		self.assertEqual((summary['42"'].to_date_qty, summary['42"'].remaining_qty), (25, 75))
+		# a pipe type not produced today still shows its history
+		self.assertEqual((summary['48"'].this_period_qty, summary['48"'].to_date_qty, summary['48"'].remaining_qty), (0, 7, 43))
+
+	def test_dr_summary_blocks(self):
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.set("daily_machinery_evaluation", [
+			{"machinery": "Grader", "plate_number": "GR-1", "ownership": "Own", "task": "T1", "activity": "Sub-grade",
+			 "oid": "Operational", "operating_hr": 4, "duration_hr": 4, "actual_qty": 400, "standard_output": 125},
+			{"machinery": "Grader", "plate_number": "GR-1", "ownership": "Own", "oid": "Idle", "idle_reason": "Rain",
+			 "duration_hr": 2, "idle_hr": 2},
+			{"machinery": "Grader", "plate_number": "GR-1", "ownership": "Own", "task": "T2", "activity": "Base",
+			 "oid": "Operational", "operating_hr": 2, "duration_hr": 2, "actual_qty": 150, "standard_output": 100},
+		])
+		blocks = dr_summary_blocks(doc)
+		self.assertEqual(len(blocks), 1)
+		block = blocks[0]
+		self.assertEqual((block.plate, block.operating_hr, block.idle_hr), ("GR-1", 6, 2))
+		self.assertEqual([r.efficiency for r in block.rows], [80.0, None, 75.0])
+		self.assertEqual(block.average_efficiency, 77.5)
+		self.assertEqual(block.rows[1].work, "Idle Rain")
+
+	def test_all_pay_items_listed_in_boq_order(self):
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DM All Items"}).insert(ignore_permissions=True)
+
+		def task(subject, parent=None, group=0):
+			return frappe.get_doc({"doctype": "Task", "subject": subject, "project": project.name,
+				"parent_task": parent, "is_group": group}).insert(ignore_permissions=True).name
+
+		road = task("Road Works", group=1)
+		structure = task("Structure Works", group=1)
+		t1, t2 = task("Excavation", road), task("Sub-base", road)
+		s1 = task("Box culvert", structure)
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.update({"project": project.name, "list_all_pay_items": 1})
+		doc.append("daily_progress", {"task": t2, "executed_qty": 5})
+		_fill_all_pay_items(doc)
+		self.assertEqual([r.task for r in doc.daily_progress], [t1, t2])
+		self.assertEqual(doc.daily_progress[1].executed_qty, 5)
+		self.assertEqual([r.task for r in doc.daily_structure_income], [s1])
+		doc.list_all_pay_items = 0
+		doc.set("daily_progress", [])
+		_fill_all_pay_items(doc)
+		self.assertEqual(doc.daily_progress, [])
+
+	def test_structure_income_has_history(self):
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.update({"project": "_Test", "report_date": "2027-01-10"})
+		doc.append("daily_structure_income", {"task": "S1", "contract_qty": 10, "rate": 100, "executed_qty": 1})
+		previous = {"S1": frappe._dict(previous_qty=3, previous_amount=300)}
+		with patch(f"{DM}._previous_values", side_effect=lambda p, d, table, *a, **k: previous if table.endswith("Structure Income") else {}):
+			_build_detail_revenue(doc)
+		row = doc.detail_revenue[0]
+		self.assertEqual((row.previous_qty, row.to_date_qty, row.to_date_amount, row.execution_pct), (3, 4, 400, 40))
 
 	def test_manpower_row(self):
 		row = frappe._dict(

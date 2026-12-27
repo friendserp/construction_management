@@ -199,7 +199,7 @@ class TestWeeklyPlan(FrappeTestCase):
 		self.assertEqual(second["bill"], bill_2.name)
 		self.assertEqual(get_task_picker(None), {"tasks": [], "bills": []})
 
-	def _week_plan_with_task(self):
+	def _week_plan_with_task(self, holiday=None):
 		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test WP Days"}).insert(ignore_permissions=True)
 		task = frappe.get_doc({
 			"doctype": "Task", "subject": "Excavation", "project": project.name,
@@ -211,7 +211,32 @@ class TestWeeklyPlan(FrappeTestCase):
 			"start_date": "2027-03-01", "end_date": "2027-03-07", "working_hour_per_day": 10,
 			"weekly_plan_detail": [{"activity": task.name, "activity_name": "Excavation", "rate": 10,
 				"planned": 60, "planned_amount": 600}],
+			# a typed table keeps the Holiday List out (2027-03-02 is Adwa Victory Day in ET)
+			"holiday": holiday if holiday is not None else [
+				{"day_type": "Sunday", "from_date": "2027-03-07", "to_date": "2027-03-07"}
+			],
 		}).insert(ignore_permissions=True)
+
+	def test_new_plan_loads_holidays_and_rows_decide(self):
+		from construction_management.construction_management.doctype.weekly_plan.weekly_plan import (
+			get_holiday_rows,
+		)
+		from construction_management.construction_management.weekly_progress import week_days
+
+		rows = get_holiday_rows("2027-03-01", "2027-03-07")
+		self.assertIn(("Sunday", "2027-03-07"), [(r["day_type"], r["from_date"]) for r in rows])
+
+		wp = self._week_plan_with_task(holiday=[])
+		self.assertEqual(wp.holidays_from_table, 1)
+		self.assertIn("2027-03-07", [str(r.from_date) for r in wp.holiday])
+		self.assertNotIn(getdate("2027-03-07"), week_days(wp)[1])
+		# removing the Sunday row makes Sunday a working day
+		wp.set("holiday", [r for r in wp.holiday if str(r.from_date) != "2027-03-07"])
+		wp.weekly_plan_detail[0].planned = 70  # a new total is spread again, now over Sunday too
+		wp.weekly_plan_detail[0].planned_amount = 700
+		wp.save()
+		self.assertIn(getdate("2027-03-07"), week_days(wp)[1])
+		self.assertTrue(wp.daily_task_workload[0].day_7)
 
 	def test_typed_day_split_is_kept_until_planned_changes(self):
 		wp = self._week_plan_with_task()

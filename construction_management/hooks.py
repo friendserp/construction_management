@@ -87,6 +87,11 @@ doctype_tree_js = {
 # ----------
 
 # add methods and filters to jinja environment
+jinja = {
+	"methods": [
+		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.dr_summary_blocks",
+	],
+}
 # jinja = {
 # 	"methods": "construction_management.utils.jinja_methods",
 # 	"filters": "construction_management.utils.jinja_filters"
