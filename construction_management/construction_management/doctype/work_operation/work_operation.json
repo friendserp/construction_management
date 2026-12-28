@@ -33,7 +33,7 @@
   },
   {
    "fieldname": "task_subject",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Pay Item Description",
    "fetch_from": "task.subject",
    "read_only": 1,
@@ -110,7 +110,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-12 12:00:00.000000",
+ "modified": "2026-12-28 08:18:36.240645",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Work Operation",

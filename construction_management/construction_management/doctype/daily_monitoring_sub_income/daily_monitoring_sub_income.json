@@ -8,7 +8,7 @@
   "fields": [
     {"fieldname": "source_row", "fieldtype": "Data", "hidden": 1, "label": "Source Row"},
     {"fieldname": "subcontractor", "fieldtype": "Link", "in_list_view": 1, "label": "Subcontractor", "options": "Subcontractor", "reqd": 1},
-    {"fieldname": "activity", "fieldtype": "Data", "in_list_view": 1, "label": "Activity", "reqd": 1},
+    {"fieldname": "activity", "fieldtype": "Small Text", "in_list_view": 1, "label": "Activity", "reqd": 1},
     {"fieldname": "uom", "fieldtype": "Link", "in_list_view": 1, "label": "Unit", "options": "UOM"},
     {"fieldname": "rate", "fieldtype": "Currency", "in_list_view": 1, "label": "Rate"},
     {"fieldname": "previous_qty", "fieldtype": "Float", "in_list_view": 1, "label": "Previous Qty"},
@@ -24,7 +24,7 @@
   "index_web_pages_for_search": 1,
   "istable": 1,
   "links": [],
-  "modified": "2026-12-01 12:00:00.000000",
+  "modified": "2026-12-28 08:18:36.240645",
   "modified_by": "Administrator",
   "module": "Construction Management",
   "name": "Daily Monitoring Sub Income",

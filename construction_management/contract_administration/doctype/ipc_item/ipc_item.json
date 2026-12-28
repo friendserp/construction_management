@@ -70,7 +70,7 @@
   },
   {
    "fieldname": "bill_description",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Bill Description",
    "read_only": 1
   },
@@ -188,7 +188,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-13 09:00:00.000000",
+ "modified": "2026-12-28 08:18:36.240645",
  "modified_by": "Administrator",
  "module": "Contract Administration",
  "name": "IPC Item",

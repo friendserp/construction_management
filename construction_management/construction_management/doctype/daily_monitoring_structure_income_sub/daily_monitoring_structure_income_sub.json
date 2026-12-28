@@ -8,7 +8,7 @@
   "fields": [
     {"fieldname": "subcontractor", "fieldtype": "Link", "in_list_view": 1, "label": "Subcontractor", "options": "Subcontractor", "reqd": 1},
     {"fieldname": "task", "fieldtype": "Link", "in_list_view": 1, "label": "Task", "options": "Task", "reqd": 1},
-    {"fieldname": "activity", "fieldtype": "Data", "in_list_view": 1, "label": "Activity Description", "read_only": 1},
+    {"fieldname": "activity", "fieldtype": "Small Text", "in_list_view": 1, "label": "Activity Description", "read_only": 1},
     {"fieldname": "uom", "fieldtype": "Link", "in_list_view": 1, "label": "Unit", "options": "UOM", "read_only": 1},
     {"fieldname": "contract_qty", "fieldtype": "Float", "label": "Contract Qty", "read_only": 1},
     {"fieldname": "rate", "fieldtype": "Currency", "in_list_view": 1, "label": "Rate"},
@@ -24,7 +24,7 @@
   "index_web_pages_for_search": 1,
   "istable": 1,
   "links": [],
-  "modified": "2026-12-01 12:00:00.000000",
+  "modified": "2026-12-28 08:18:36.240645",
   "modified_by": "Administrator",
   "module": "Construction Management",
   "name": "Daily Monitoring Structure Income Sub",

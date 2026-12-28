@@ -32,7 +32,7 @@
    "columns": 1,
    "fetch_from": "task_id.subject",
    "fieldname": "task_name",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "in_list_view": 1,
    "label": "Description"
   },
@@ -123,7 +123,7 @@
  "istable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-12 12:00:00.000000",
+ "modified": "2026-12-28 08:18:36.240645",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Task Machinery Scheduling",

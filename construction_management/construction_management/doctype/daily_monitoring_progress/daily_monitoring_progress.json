@@ -74,7 +74,7 @@
   },
   {
    "fieldname": "activity",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "in_list_view": 1,
    "label": "Activity Description",
    "read_only": 1
@@ -242,7 +242,7 @@
  "istable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-26 11:46:55.916463",
+ "modified": "2026-12-28 08:18:36.240645",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring Progress",
