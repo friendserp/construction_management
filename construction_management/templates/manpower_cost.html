@@ -1,0 +1,42 @@
+{#- Daily Monitoring "Manpower Cost" tab = the Excel "ManPower Cost Report" sheet.
+    Needs `lines` = manpower_cost_report(doc). Styled by the form's DM_TABLE_CSS. -#}
+{%- macro n(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}{% endif %}{%- endmacro -%}
+{%- macro q(value) -%}{% if value is number and value %}{{ "{:,.1f}".format(value).rstrip("0").rstrip(".") }}{% endif %}{%- endmacro -%}
+<div class="dm-card">
+	<div class="dm-card-head">
+		<span class="dm-card-title">{{ _("Manpower Cost Report") }}</span>
+		<span class="dm-card-count">{{ _("From the Daily Cost Report") }}</span>
+	</div>
+	<div class="dm-scroll">
+		<table class="dm-table">
+			<thead>
+				<tr>
+					<th>{{ _("No") }}</th><th style="min-width:260px">{{ _("Description") }}</th><th>{{ _("Unit") }}</th>
+					<th>{{ _("Quantity") }}</th><th>{{ _("Previous Expense") }}</th>
+					<th>{{ _("This Period Expense") }}</th><th>{{ _("To Date Expense") }}</th>
+				</tr>
+			</thead>
+			<tbody>
+			{%- for l in lines %}
+				{%- if l.level == -1 %}
+				<tr class="dm-total">
+				{%- elif l.level == 0 %}
+				<tr class="dm-section dm-level-0">
+				{%- elif l.level == 1 %}
+				<tr class="dm-subtotal">
+				{%- else %}
+				<tr class="dm-row">
+				{%- endif %}
+					<td class="dm-index">{{ l.code }}</td>
+					<td{% if l.level == 2 %} style="padding-left:22px"{% endif %}>{{ l.label }}</td>
+					<td class="dm-index">{{ l.unit }}</td>
+					<td class="dm-num">{{ q(l.qty) }}</td>
+					<td class="dm-num">{{ n(l.previous) }}</td>
+					<td class="dm-num">{{ n(l.current) }}</td>
+					<td class="dm-num">{{ n(l.to_date) }}</td>
+				</tr>
+			{%- endfor %}
+			</tbody>
+		</table>
+	</div>
+</div>

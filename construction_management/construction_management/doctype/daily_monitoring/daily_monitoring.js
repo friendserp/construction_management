@@ -610,13 +610,6 @@ const TABLE_HTML_LAYOUTS = {
 		fields: ["@index", "equipment", PLATE_FIELD, "unit", "unit_price", "previous_qty", "quantity", "to_date_qty", "previous_amount", "amount", "to_date_amount", PCT_FIELD("fuel_discrepancy_pct"), "remarks"],
 		prepare: (rows) => grouped_equipment_rows(rows, TABLE_HTML_LAYOUTS.fuel_html),
 	},
-	manpower_html: {
-		title: "Manpower Expense",
-		table: "daily_manpower",
-		groups: ["", "", "", "Quantity", "Quantity", "Quantity", "Expense", "Expense", "Expense"],
-		columns: ["No.", "Description", "Unit", "Previous Qty", "This Period Qty", "To Date Qty", "Previous Expense", "This Period Expense", "To Date Expense"],
-		fields: ["@index", "description", "unit", "qty_previous", "quantity", "qty_to_date", "previous_expense", "this_period_expense", "to_date_expense"],
-	},
 	material_html: {
 		title: "Direct and Indirect Material Cost Report",
 		table: "daily_material",
@@ -900,9 +893,11 @@ frappe.ui.form.on("Daily Monitoring", {
 		render_table_html(frm);
 		render_summary(frm);
 		render_dr_summary(frm);
+		render_manpower_payroll(frm);
 	},
 
 	project(frm) {
+		render_manpower_payroll(frm);
 		prefill_from_project(frm);
 		try_resolve_weekly_plan(frm);
 		load_daily_costs(frm, { silent: true });
@@ -914,6 +909,7 @@ frappe.ui.form.on("Daily Monitoring", {
 	},
 
 	report_date(frm) {
+		render_manpower_payroll(frm);
 		set_day_of_week(frm);
 		try_resolve_weekly_plan(frm);
 		load_daily_costs(frm, { silent: true });
@@ -938,6 +934,7 @@ frappe.ui.form.on("Daily Monitoring", {
 		render_table_html(frm);
 		render_summary(frm);
 		render_dr_summary(frm);
+		render_manpower_payroll(frm, true);
 	},
 });
 
@@ -2496,6 +2493,62 @@ function build_dr_summary(frm) {
 	});
 }
 
+// Manpower Cost tab = Excel "ManPower Cost Report" (manpower_cost_report on the server, from the
+// form's current rows; previous from earlier submitted reports). Debounced like the DR Summary.
+function render_manpower_cost(frm) {
+	if (!frm.get_field("manpower_html")) return;
+	// Only when the manpower rows, the project or the date changed (render_table_html runs often).
+	const key = JSON.stringify([
+		frm.doc.name, frm.doc.project, frm.doc.report_date,
+		(frm.doc.daily_manpower || []).map((r) => [r.employee_type, r.labor, r.description, r.quantity, r.this_period_expense]),
+	]);
+	if (frm.__dm_mp_cost_key === key) return;
+	frm.__dm_mp_cost_key = key;
+	clearTimeout(frm.__dm_mp_cost_timer);
+	frm.__dm_mp_cost_timer = setTimeout(() => {
+		const field = frm.get_field("manpower_html");
+		if (!field || !frm.doc || frm.doc.doctype !== "Daily Monitoring") return;
+		ensure_table_styles();
+		const seq = (frm.__dm_mp_cost_seq = (frm.__dm_mp_cost_seq || 0) + 1);
+		frappe
+			.call({ method: `${NS}.get_manpower_cost_html`, type: "POST", args: { doc: frm.doc } })
+			.then((r) => {
+				if (seq === frm.__dm_mp_cost_seq && frm.doc) set_html_content(field, r.message || "");
+			});
+	}, 600);
+}
+
+// Indirect / Direct Manpower tabs = Excel staff payroll sheets, one row per person from the
+// submitted Daily Cost Reports of the day (manpower_payroll + templates/manpower_payroll.html).
+function render_manpower_payroll(frm, force) {
+	const indirect = frm.get_field("indirect_manpower_html");
+	const direct = frm.get_field("direct_manpower_html");
+	if (!indirect || !direct) return;
+	const key = `${frm.doc.project || ""}|${frm.doc.report_date || ""}`;
+	if (!force && frm.__dm_payroll_key === key) return;
+	frm.__dm_payroll_key = key;
+	ensure_table_styles();
+	if (!frm.doc.project || !frm.doc.report_date) {
+		const msg = `<div class="text-muted" style="padding:12px">${frappe.utils.escape_html(
+			__("Set the project and the report date to see the Daily Cost Report payroll.")
+		)}</div>`;
+		set_html_content(indirect, msg);
+		set_html_content(direct, msg);
+		return;
+	}
+	frappe
+		.call({
+			method: `${NS}.get_manpower_payroll_html`,
+			args: { project: frm.doc.project, report_date: frm.doc.report_date },
+		})
+		.then((r) => {
+			if (frm.__dm_payroll_key !== key || !frm.doc) return;
+			const html = r.message || {};
+			set_html_content(indirect, html.indirect || "");
+			set_html_content(direct, html.direct || "");
+		});
+}
+
 // DR Summary tab = Excel "DR Summery" sheet, rendered on the server from the form's current values
 // (dr_summary_report + templates/dr_summary.html), the same template as the print format.
 function render_dr_summary(frm) {
@@ -3981,6 +4034,7 @@ function render_table_html(frm) {
 		const shown = typeof layout.adapt === "function" ? layout.adapt(layout, prepared_rows) : layout;
 		set_html_content(field, table_html(shown, prepared_rows, frm));
 	});
+	render_manpower_cost(frm);
 }
 
 function set_html_content(field, html) {

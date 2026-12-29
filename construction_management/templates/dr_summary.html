@@ -182,32 +182,4 @@
 		</div>
 	</div>
 
-	<div class="subtitle">{{ _("Manpower Cost (Daily Cost Report)") }}</div>
-	<table>
-		<thead><tr><th style="width:4%">{{ _("No") }}</th><th style="width:30%">{{ _("Description") }}</th><th>{{ _("Quantity") }}</th>
-			<th>{{ _("Daily Salary") }}</th><th>{{ _("Previous Expense") }}</th><th>{{ _("This Day Expense") }}</th>
-			<th>{{ _("To Date Expense") }}</th></tr></thead>
-		<tbody>
-		{%- for section in [
-			("1", _("Indirect Manpower (Permanent Employees)"), report.indirect_manpower, report.indirect_totals),
-			("2", _("Direct Manpower (Daily Labour)"), report.direct_manpower, report.direct_totals),
-		] %}
-			<tr class="sec"><td class="c">{{ section[0] }}</td><td>{{ section[1] }}</td><td class="r">{{ n(section[3].quantity) }}</td><td></td>
-				<td class="r">{{ n(section[3].previous) }}</td><td class="r">{{ n(section[3].this_period) }}</td>
-				<td class="r">{{ n(section[3].to_date) }}</td></tr>
-			{%- for row in section[2] %}
-			<tr><td class="c">{{ section[0] }}.{{ loop.index }}</td><td>{{ row.position }}</td><td class="r">{{ n(row.quantity) }}</td>
-				<td class="r">{{ nz(row.daily_salary) }}</td><td class="r">{{ n(row.previous) }}</td>
-				<td class="r">{{ n(row.this_period) }}</td><td class="r">{{ n(row.to_date) }}</td></tr>
-			{%- else %}
-			<tr><td></td><td colspan="6" class="muted">{{ _("No submitted Daily Cost Report for this date.") }}</td></tr>
-			{%- endfor %}
-		{%- endfor %}
-			<tr class="grand"><td></td><td>{{ _("TOTAL MANPOWER EXPENSE") }}</td>
-				<td class="r">{{ n(report.indirect_totals.quantity + report.direct_totals.quantity) }}</td><td></td>
-				<td class="r">{{ n(report.indirect_totals.previous + report.direct_totals.previous) }}</td>
-				<td class="r">{{ n(report.indirect_totals.this_period + report.direct_totals.this_period) }}</td>
-				<td class="r">{{ n(report.indirect_totals.to_date + report.direct_totals.to_date) }}</td></tr>
-		</tbody>
-	</table>
 </div>

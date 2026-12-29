@@ -3027,6 +3027,253 @@ def dr_summary_report(doc):
 	)
 
 
+MANPOWER_PAYROLL_TEMPLATE = "construction_management/templates/manpower_payroll.html"
+PAYROLL_ITEM_FIELDS = (
+	"employee_type", "employee_id", "full_name", "title", "position", "wage", "daily_wage",
+	"basic_salary", "daily_salary_rate", "is_absent", "half_day",
+	"ot_normal_hr", "ot_night_hr", "ot_sunday_hr", "ot_holiday_hr",
+	"ot_normal_amount", "ot_night_amount", "ot_sunday_amount", "ot_holiday_amount",
+	"responsibility_allowance", "professional_allowance", "project_allowance",
+	"house_allowance", "transport_allowance",
+	"daily_perdium_taxfree", "daily_perdium_taxed",
+	"total_overtime_hour", "total_overtime_cost", "total_allowance_cost", "total_perdium_cost", "total_cost",
+)
+PAYROLL_SUMS = (
+	"monthly_salary", "responsibility_allowance", "professional_allowance", "project_allowance",
+	"house_allowance", "transport_allowance", "monthly_allowances", "total_monthly", "daily_salary", "ot_normal_hr", "ot_night_hr",
+	"ot_sunday_hr", "ot_holiday_hr", "overtime_amount", "daily_allowances", "per_diem", "daily_gross", "present",
+)
+
+
+def manpower_payroll(project, report_date):
+	"""Excel "Perm-staff" / "Fixed Term employess" sheets from the submitted Daily Cost Reports
+	of the day, one row per person: permanent employees (employee_type Employee) are the
+	indirect manpower, grouped by department; daily labour is the direct manpower, grouped by
+	title. Totals per group and for the day."""
+	empty = {"indirect": frappe._dict(groups=[], total={}), "direct": frappe._dict(groups=[], total={})}
+	if not (project and report_date) or not frappe.db.exists("DocType", "Daily Cost Report Items"):
+		return empty
+	meta = frappe.get_meta("Daily Cost Report Items")
+	fields = [f for f in PAYROLL_ITEM_FIELDS if meta.has_field(f)]
+	items = frappe.db.sql(
+		"""SELECT {fields}, dcr.employee_type AS report_type, dcr.name AS report
+		FROM `tabDaily Cost Report Items` item
+		JOIN `tabDaily Cost Report` dcr ON dcr.name = item.parent
+		WHERE dcr.project = %s AND dcr.date = %s AND dcr.docstatus = 1
+		ORDER BY dcr.employee_type, item.idx""".format(fields=", ".join(f"item.`{f}`" for f in fields)),
+		(project, getdate(report_date)),
+		as_dict=True,
+	)
+	departments = {}
+	employee_ids = [i.get("employee_id") for i in items if (i.get("report_type") or i.get("employee_type")) == "Employee"]
+	if employee_ids and frappe.get_meta("Employee").has_field("department"):
+		departments = dict(
+			frappe.get_all(
+				"Employee", filters={"name": ["in", employee_ids]}, fields=["name", "department"], as_list=True
+			)
+		)
+	out = {"indirect": {}, "direct": {}}
+	for item in items:
+		kind = "indirect" if (item.get("report_type") or item.get("employee_type")) == "Employee" else "direct"
+		if kind == "indirect":
+			group = (departments.get(item.get("employee_id")) or _("Other")).rsplit(" - ", 1)[0]
+			monthly = flt(item.get("basic_salary"))
+			daily = flt(item.get("daily_salary_rate"))
+			position = item.get("position") or item.get("title") or ""
+		else:
+			group = (item.get("title") or item.get("position") or _("Daily Labour")).strip()
+			monthly = flt(item.get("wage"))
+			daily = flt(item.get("daily_wage"))
+			position = group
+		allowances = sum(
+			flt(item.get(f))
+			for f in ("responsibility_allowance", "professional_allowance", "project_allowance",
+				"house_allowance", "transport_allowance")
+		)
+		overtime = flt(item.get("total_overtime_cost")) or sum(
+			flt(item.get(f"ot_{k}_amount")) for k in ("normal", "night", "sunday", "holiday")
+		)
+		per_diem = flt(item.get("total_perdium_cost")) or flt(item.get("daily_perdium_taxfree")) + flt(
+			item.get("daily_perdium_taxed")
+		)
+		absent = cint(item.get("is_absent"))
+		half = cint(item.get("half_day"))
+		row = frappe._dict(
+			name=item.get("full_name") or item.get("employee_id") or "",
+			employee=item.get("employee_id") or "",
+			position=position,
+			monthly_salary=monthly,
+			responsibility_allowance=flt(item.get("responsibility_allowance")),
+			professional_allowance=flt(item.get("professional_allowance")),
+			project_allowance=flt(item.get("project_allowance")),
+			house_allowance=flt(item.get("house_allowance")),
+			transport_allowance=flt(item.get("transport_allowance")),
+			monthly_allowances=flt(allowances, 2),
+			total_monthly=flt(monthly + allowances, 2),
+			daily_salary=daily,
+			hourly_salary=flt(daily / 8, 2) if daily else 0.0,
+			ot_normal_hr=flt(item.get("ot_normal_hr")),
+			ot_night_hr=flt(item.get("ot_night_hr")),
+			ot_sunday_hr=flt(item.get("ot_sunday_hr")),
+			ot_holiday_hr=flt(item.get("ot_holiday_hr")),
+			overtime_amount=flt(overtime, 2),
+			daily_allowances=flt(item.get("total_allowance_cost"), 2),
+			per_diem=flt(per_diem, 2),
+			daily_gross=flt(item.get("total_cost"), 2),
+			present=0.0 if absent else 0.5 if half else 1.0,
+			remark=_("Absent") if absent else _("Half day") if half else "",
+		)
+		out[kind].setdefault(group, []).append(row)
+
+	def summed(rows):
+		return frappe._dict({f: flt(sum(flt(r.get(f)) for r in rows), 2) for f in PAYROLL_SUMS}, count=len(rows))
+
+	result = {}
+	for kind, groups in out.items():
+		ordered = sorted(groups.items(), key=lambda g: g[0].lower())
+		seq = 0
+		group_rows = []
+		for title, rows in ordered:
+			rows.sort(key=lambda r: (r.position.lower(), r.name.lower()))
+			for r in rows:
+				seq += 1
+				r.no = seq
+			group_rows.append(frappe._dict(title=title, rows=rows, total=summed(rows)))
+		result[kind] = frappe._dict(
+			groups=group_rows, total=summed([r for g in group_rows for r in g.rows])
+		)
+	return result
+
+
+MANPOWER_COST_TEMPLATE = "construction_management/templates/manpower_cost.html"
+
+
+def _dcr_overtime_by_kind(project, dates):
+	"""Overtime amount of the submitted Daily Cost Reports on these dates, per kind
+	(indirect = permanent employees, direct = daily labour)."""
+	out = {"indirect": 0.0, "direct": 0.0}
+	dates = [getdate(d) for d in dates if d]
+	if not (project and dates) or not frappe.db.exists("DocType", "Daily Cost Report Items"):
+		return out
+	meta = frappe.get_meta("Daily Cost Report Items")
+	parts = [f"COALESCE(item.`{f}`, 0)" for f in ("ot_normal_amount", "ot_night_amount", "ot_sunday_amount", "ot_holiday_amount") if meta.has_field(f)]
+	overtime = "COALESCE(NULLIF(item.total_overtime_cost, 0), {0})".format(" + ".join(parts) or "0") if meta.has_field("total_overtime_cost") else (" + ".join(parts) or "0")
+	for row in frappe.db.sql(
+		f"""SELECT dcr.employee_type, SUM({overtime}) AS overtime
+		FROM `tabDaily Cost Report Items` item JOIN `tabDaily Cost Report` dcr ON dcr.name = item.parent
+		WHERE dcr.project = %s AND dcr.date IN %s AND dcr.docstatus = 1
+		GROUP BY dcr.employee_type""",
+		(project, tuple(dates)),
+		as_dict=True,
+	):
+		kind = "indirect" if row.employee_type == "Employee" else "direct"
+		out[kind] = flt(out[kind] + flt(row.overtime), 2)
+	return out
+
+
+def manpower_cost_report(doc):
+	"""Excel "ManPower Cost Report": TOTAL MANPOWER EXPENSE, 1 Permanent Employees and
+	2 Temporary Employees, each Direct / Indirect with A Salary with pension, B Over Time,
+	C Incentive (Quantity, Previous, This Period, To Date).
+
+	Permanent employees (Daily Cost Report "Employee") are the indirect manpower, daily labour
+	the direct manpower, as on the Indirect / Direct Manpower tabs and in Detail Expense 1.1 / 1.2.
+	This period = the report's manpower rows (so it equals Detail Expense), its overtime part
+	from the Daily Cost Report; previous = earlier submitted reports of the project."""
+	doc = frappe.get_doc(doc) if isinstance(doc, dict) else doc
+	this = {k: frappe._dict(qty=0.0, total=0.0) for k in ("indirect", "direct")}
+	for row in doc.get("daily_manpower") or []:
+		kind = "indirect" if _is_indirect_manpower(row) else "direct"
+		this[kind].qty += flt(row.get("quantity"))
+		this[kind].total += flt(row.get("this_period_expense"))
+	this_ot = _dcr_overtime_by_kind(doc.get("project"), [doc.get("report_date")])
+
+	previous = {k: frappe._dict(total=0.0) for k in ("indirect", "direct")}
+	previous_ot = {"indirect": 0.0, "direct": 0.0}
+	if doc.get("project") and doc.get("report_date"):
+		rows = frappe.db.sql(
+			"""SELECT child.employee_type, child.description, child.labor, child.remarks,
+				child.this_period_expense, parent.report_date
+			FROM `tabDaily Monitoring Manpower` child
+			JOIN `tabDaily Monitoring` parent ON parent.name = child.parent
+			WHERE parent.project = %s AND parent.docstatus = 1 AND parent.report_date < %s
+				AND parent.name != %s""",
+			(doc.project, getdate(doc.report_date), doc.name or ""),
+			as_dict=True,
+		)
+		for row in rows:
+			kind = "indirect" if _is_indirect_manpower(row) else "direct"
+			previous[kind].total += flt(row.this_period_expense)
+		previous_ot = _dcr_overtime_by_kind(doc.project, {row.report_date for row in rows})
+
+	def line(code, label, unit="", qty=None, prev=0.0, cur=0.0, level=2):
+		return frappe._dict(
+			code=code, label=label, unit=unit, qty=qty, previous=flt(prev, 2), current=flt(cur, 2),
+			to_date=flt(flt(prev) + flt(cur), 2), level=level,
+		)
+
+	def block(code, label, kind):
+		if kind:
+			cur_ot = min(flt(this_ot[kind]), this[kind].total)
+			prev_ot = min(flt(previous_ot[kind]), previous[kind].total)
+			cur_total, prev_total, qty = this[kind].total, previous[kind].total, this[kind].qty
+		else:
+			cur_ot = prev_ot = cur_total = prev_total = 0.0
+			qty = None
+		return [
+			line(code, label, qty=qty, prev=prev_total, cur=cur_total, level=1),
+			line("A", _("Salary with pension"), _("No."), qty, prev_total - prev_ot, cur_total - cur_ot),
+			line("B", _("Over Time"), _("No."), None, prev_ot, cur_ot),
+			line("C", _("Incentive"), _("No."), None, 0, 0),
+		]
+
+	permanent = block("1.1", _("Direct Manpower"), None) + block("1.2", _("Indirect Manpower"), "indirect")
+	temporary = block("2.1", _("Direct Manpower"), "direct") + block("2.2", _("Indirect Manpower"), None)
+
+	def head(code, label, lines):
+		subs = [l for l in lines if l.level == 1]
+		qty = sum(flt(l.qty) for l in subs if l.qty is not None)
+		return line(code, label, qty=qty, prev=sum(l.previous for l in subs), cur=sum(l.current for l in subs), level=0)
+
+	perm_head = head("1", _("PERMANENT EMPLOYEES"), permanent)
+	temp_head = head("2", _("TEMPORARY EMPLOYEES"), temporary)
+	total = line(
+		"", _("TOTAL MANPOWER EXPENSE"), qty=flt(perm_head.qty) + flt(temp_head.qty),
+		prev=perm_head.previous + temp_head.previous, cur=perm_head.current + temp_head.current, level=-1,
+	)
+	return [total, perm_head, *permanent, temp_head, *temporary]
+
+
+@frappe.whitelist(methods=["POST"])
+def get_manpower_cost_html(doc):
+	"""The Manpower Cost tab's report (Excel "ManPower Cost Report") from the form's current values."""
+	values = frappe._dict(frappe.parse_json(doc) if isinstance(doc, str) else (doc or {}))
+	if values.get("name") and not values.get("__islocal"):
+		frappe.get_doc("Daily Monitoring", values.name).check_permission("read")
+	elif not frappe.has_permission("Daily Monitoring", "create"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	values.doctype = "Daily Monitoring"
+	doc = frappe.get_doc(values)
+	return frappe.render_template(
+		MANPOWER_COST_TEMPLATE, {"doc": doc, "lines": manpower_cost_report(doc)}
+	)
+
+
+@frappe.whitelist()
+def get_manpower_payroll_html(project=None, report_date=None):
+	"""The Indirect Manpower and Direct Manpower tabs (Excel staff payroll sheets)."""
+	if not (project and report_date):
+		return {"indirect": "", "direct": ""}
+	frappe.get_doc("Project", project).check_permission("read")
+	payroll = manpower_payroll(project, report_date)
+	return {
+		kind: frappe.render_template(
+			MANPOWER_PAYROLL_TEMPLATE, {"kind": kind, "payroll": payroll[kind], "report_date": report_date}
+		)
+		for kind in ("indirect", "direct")
+	}
+
+
 DR_SUMMARY_TEMPLATE = "construction_management/templates/dr_summary.html"
 
 

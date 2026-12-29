@@ -1,0 +1,94 @@
+{#- Daily Monitoring tabs "Indirect Manpower" / "Direct Manpower" = the Excel staff payroll sheets
+    ("Perm-staff" / "Fixed Term employess"), from the submitted Daily Cost Reports of the day.
+    Needs `kind` (indirect / direct) and `payroll` = manpower_payroll(...)[kind]. Styled by the
+    form's DM_TABLE_CSS (dm-card / dm-table ...). -#}
+{%- macro n(value) -%}{% if value is number and value %}{{ "{:,.2f}".format(value) }}{% endif %}{%- endmacro -%}
+{%- macro q(value) -%}{% if value is number and value %}{{ "{:,.1f}".format(value).rstrip("0").rstrip(".") }}{% endif %}{%- endmacro -%}
+{%- set indirect = kind == "indirect" -%}
+{%- set title = _("Indirect Manpower - Permanent Staff Payroll") if indirect else _("Direct Manpower - Daily Labour Payroll") -%}
+{%- set cols = 21 if indirect else 14 -%}
+{%- macro amounts(r) -%}
+	{% if indirect %}
+	<td class="dm-num">{{ n(r.monthly_salary) }}</td>
+	<td class="dm-num">{{ n(r.responsibility_allowance) }}</td><td class="dm-num">{{ n(r.professional_allowance) }}</td>
+	<td class="dm-num">{{ n(r.project_allowance) }}</td><td class="dm-num">{{ n(r.house_allowance) }}</td>
+	<td class="dm-num">{{ n(r.transport_allowance) }}</td><td class="dm-num">{{ n(r.total_monthly) }}</td>
+	<td class="dm-num">{{ n(r.daily_salary) }}</td><td class="dm-num">{{ n(r.hourly_salary) }}</td>
+	{% else %}
+	<td class="dm-num">{{ n(r.monthly_salary) }}</td><td class="dm-num">{{ n(r.daily_salary) }}</td>
+	{% endif %}
+	<td class="dm-num">{{ q(r.ot_normal_hr) }}</td><td class="dm-num">{{ q(r.ot_night_hr) }}</td>
+	<td class="dm-num">{{ q(r.ot_sunday_hr) }}</td><td class="dm-num">{{ q(r.ot_holiday_hr) }}</td>
+	<td class="dm-num">{{ n(r.overtime_amount) }}</td><td class="dm-num">{{ n(r.daily_allowances) }}</td>
+	<td class="dm-num">{{ n(r.per_diem) }}</td><td class="dm-num">{{ n(r.daily_gross) }}</td>
+{%- endmacro -%}
+{%- macro sum_amounts(t) -%}
+	{% if indirect %}
+	<td class="dm-num">{{ n(t.monthly_salary) }}</td>
+	<td class="dm-num">{{ n(t.responsibility_allowance) }}</td><td class="dm-num">{{ n(t.professional_allowance) }}</td>
+	<td class="dm-num">{{ n(t.project_allowance) }}</td><td class="dm-num">{{ n(t.house_allowance) }}</td>
+	<td class="dm-num">{{ n(t.transport_allowance) }}</td>
+	<td class="dm-num">{{ n(t.total_monthly) }}</td><td class="dm-num">{{ n(t.daily_salary) }}</td><td></td>
+	{% else %}
+	<td></td><td class="dm-num">{{ n(t.daily_salary) }}</td>
+	{% endif %}
+	<td class="dm-num">{{ q(t.ot_normal_hr) }}</td><td class="dm-num">{{ q(t.ot_night_hr) }}</td>
+	<td class="dm-num">{{ q(t.ot_sunday_hr) }}</td><td class="dm-num">{{ q(t.ot_holiday_hr) }}</td>
+	<td class="dm-num">{{ n(t.overtime_amount) }}</td><td class="dm-num">{{ n(t.daily_allowances) }}</td>
+	<td class="dm-num">{{ n(t.per_diem) }}</td><td class="dm-num">{{ n(t.daily_gross) }}</td>
+{%- endmacro -%}
+<div class="dm-card">
+	<div class="dm-card-head">
+		<span class="dm-card-title">{{ title }}</span>
+		<span class="dm-card-count">{{ _("{0} people, {1} present").format(payroll.total.count or 0, q(payroll.total.present) or 0) }}</span>
+	</div>
+	<div class="dm-scroll">
+		<table class="dm-table">
+			<thead>
+				<tr>
+					<th rowspan="2">{{ _("No.") }}</th><th rowspan="2">{{ _("Name") }}</th><th rowspan="2">{{ _("Position") }}</th>
+					{% if indirect %}
+					<th rowspan="2">{{ _("Regular Monthly Salary") }}</th>
+					<th colspan="5" class="dm-group">{{ _("Monthly Allowances") }}</th>
+					<th rowspan="2">{{ _("Total Monthly Salary") }}</th>
+					<th rowspan="2">{{ _("Daily Salary") }}</th><th rowspan="2">{{ _("Salary per Hour") }}</th>
+					{% else %}
+					<th rowspan="2">{{ _("Monthly Wage") }}</th><th rowspan="2">{{ _("Daily Wage") }}</th>
+					{% endif %}
+					<th colspan="4" class="dm-group">{{ _("Overtime (hours)") }}</th>
+					<th rowspan="2">{{ _("Overtime Amount") }}</th>
+					<th rowspan="2">{{ _("Daily Allowances") }}</th><th rowspan="2">{{ _("Per Diem") }}</th>
+					<th rowspan="2">{{ _("Daily Gross Salary") }}</th><th rowspan="2">{{ _("Remark") }}</th>
+				</tr>
+				<tr>
+					{% if indirect %}
+					<th>{{ _("Responsibility") }}</th><th>{{ _("Professional") }}</th><th>{{ _("Project") }}</th>
+					<th>{{ _("House") }}</th><th>{{ _("Transport") }}</th>
+					{% endif %}
+					<th>{{ _("Normal (1.5)") }}</th><th>{{ _("Night") }}</th><th>{{ _("Sunday (2.0)") }}</th><th>{{ _("Holiday (2.5)") }}</th>
+				</tr>
+			</thead>
+			<tbody>
+			{%- for group in payroll.groups %}
+				<tr class="dm-section dm-level-0"><td colspan="{{ cols }}">{{ loop.index }}. {{ group.title }}
+					<span style="font-weight:400">({{ _("{0} people").format(group.total.count) }})</span></td></tr>
+				{%- for r in group.rows %}
+				<tr class="dm-row">
+					<td class="dm-index">{{ r.no }}</td><td>{{ r.name }}</td><td>{{ r.position }}</td>
+					{{ amounts(r) }}
+					<td>{{ r.remark }}</td>
+				</tr>
+				{%- endfor %}
+				<tr class="dm-subtotal"><td></td><td colspan="2">{{ _("Total - {0}").format(group.title) }}</td>
+					{{ sum_amounts(group.total) }}<td></td></tr>
+			{%- else %}
+				<tr><td class="dm-empty" colspan="{{ cols }}">{{ _("No submitted Daily Cost Report for this project on {0}.").format(frappe.utils.formatdate(report_date)) }}</td></tr>
+			{%- endfor %}
+			{%- if payroll.groups %}
+				<tr class="dm-total"><td></td><td colspan="2">{{ _("Total sum for this Day (Indirect)") if indirect else _("Total sum for this Day (Direct)") }}</td>
+					{{ sum_amounts(payroll.total) }}<td></td></tr>
+			{%- endif %}
+			</tbody>
+		</table>
+	</div>
+</div>

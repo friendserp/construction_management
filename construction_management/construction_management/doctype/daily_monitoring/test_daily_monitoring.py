@@ -9,6 +9,9 @@ from frappe.utils import flt
 
 from construction_management.construction_management.doctype.daily_monitoring.daily_monitoring import (
 	_task_bills,
+	manpower_cost_report,
+	get_manpower_payroll_html,
+	manpower_payroll,
 	dr_summary_report,
 	render_dr_summary,
 	_build_detail_expense,
@@ -1179,6 +1182,46 @@ class TestDailyMonitoring(FrappeTestCase):
 			[("1000", "General"), ("Bill No. 2: Earthworks", "Bill No. 2: Earthworks"), ("Total", "Total")],
 		)
 
+	def test_manpower_payroll_from_daily_cost_report(self):
+		date = frappe.db.sql(
+			"""select project, date from `tabDaily Cost Report` where docstatus = 1
+			and employee_type = 'Employee' order by date desc limit 1""",
+			as_dict=True,
+		)
+		if not date:
+			self.skipTest("needs a submitted Daily Cost Report")
+		project, day = date[0].project, date[0].date
+		payroll = manpower_payroll(project, day)
+		people = [r for g in payroll["indirect"].groups for r in g.rows]
+		self.assertTrue(people and all(r.name for r in people))
+		self.assertEqual([r.no for r in people], list(range(1, len(people) + 1)))
+		costs = get_daily_costs(project, day)["manpower"]
+		self.assertAlmostEqual(
+			payroll["indirect"].total.daily_gross,
+			sum(r["this_period_expense"] for r in costs if r["employee_type"] == "Employee"),
+			delta=1,
+		)
+		html = get_manpower_payroll_html(project, str(day))
+		self.assertIn("Total sum for this Day (Indirect)", html["indirect"])
+		self.assertIn(people[0].name, html["indirect"])
+
+	def test_manpower_cost_report_like_excel(self):
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.set("daily_manpower", [
+			{"labor": "PM", "description": "Project Manager", "employee_type": "Employee", "quantity": 1, "this_period_expense": 900},
+			{"labor": "Guard", "description": "Guard", "employee_type": "Daily Labour Employee", "quantity": 4, "this_period_expense": 400},
+		])
+		with patch(
+			"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring._dcr_overtime_by_kind",
+			return_value={"indirect": 100.0, "direct": 0.0},
+		):
+			lines = {(l.code, l.label): l for l in manpower_cost_report(doc)}
+		self.assertEqual([l.label for l in manpower_cost_report(doc)][:2], ["TOTAL MANPOWER EXPENSE", "PERMANENT EMPLOYEES"])
+		self.assertEqual(lines[("", "TOTAL MANPOWER EXPENSE")].current, 1300.0)
+		self.assertEqual((lines[("1.2", "Indirect Manpower")].current, lines[("1.2", "Indirect Manpower")].qty), (900.0, 1.0))
+		self.assertEqual(lines[("2.1", "Direct Manpower")].current, 400.0)
+		self.assertEqual(lines[("1.1", "Direct Manpower")].current, 0.0)
+
 	def test_dr_summary_report_like_excel(self):
 		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DR Summary"}).insert(ignore_permissions=True)
 		task = frappe.get_doc({"doctype": "Task", "subject": "Masonry", "project": project.name}).insert(
@@ -1227,7 +1270,7 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual((report.total_expense, report.profit, report.profit_pct), (1500.0, 500.0, 25.0))
 		html = render_dr_summary(doc)
 		for text in ("DAILY WORK EFFICIENCY AND MATERIAL UTILIZATION", "Income and Expense For Main Contractor",
-				"Indirect Manpower (Permanent Employees)", "Project Manager", "86.67%"):
+				"Indirect Manpower", "86.67%"):
 			self.assertIn(text, html)
 
 	def test_all_pay_items_listed_in_boq_order(self):
