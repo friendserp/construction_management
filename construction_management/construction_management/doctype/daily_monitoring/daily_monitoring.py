@@ -2483,21 +2483,22 @@ def _build_income_expense_summary(doc):
 def _refresh_bill_tables(doc):
 	"""Re-key Detail Revenue to the bills of the task tree and rebuild Income Expense Summary,
 	Payment vs Accomplishment and Plan vs Accomplishment (nothing is saved)."""
-	progress = {row.name: row for row in doc.get("daily_progress") or []}
-	structure = {row.name for row in doc.get("daily_structure_income") or []}
+	progress = doc.get("daily_progress") or []
 	bills = _task_bills(
-		[row.get("pay_item") for row in doc.get("detail_revenue") or []]
-		+ [row.task for row in progress.values()]
+		[row.get("pay_item") for row in doc.get("detail_revenue") or []] + [row.task for row in progress]
 	)
-	for row in progress.values():
+	for row in progress:
 		bill = bills.get(row.task)
 		if bill:
 			row.bill_no = bill.bill_no
+	# Every revenue row of a pay item takes its tree bill; the subcontract bills stay apart.
+	# (Older reports have no source_row on these rows, so the pay item is the key.)
 	for row in doc.get("detail_revenue") or []:
-		if row.get("source_row") in progress or row.get("source_row") in structure:
-			bill = bills.get(row.get("pay_item"))
-			if bill:
-				row.bill_no = bill.bill_no
+		if row.get("bill_no") in SUB_BILL_TITLES:
+			continue
+		bill = bills.get(row.get("pay_item"))
+		if bill:
+			row.bill_no = bill.bill_no
 	_build_income_expense_summary(doc)
 	_build_payment_vs_accomplishment(doc)
 	_build_plan_vs_accomplishment(doc)
