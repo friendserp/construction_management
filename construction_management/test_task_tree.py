@@ -225,3 +225,37 @@ class TestTaskTree(FrappeTestCase):
 		nodes = task_tree.get_boq_tree_nodes(parent=bill_2, project=project.name)
 		self.assertEqual([n["value"] for n in nodes], [a, d, b])
 		self.assertRaises(frappe.ValidationError, task_tree.move_task, bill_2, a, "inside")
+
+	def test_work_type_defaults_to_normal_and_cascades(self):
+		from construction_management import report_type
+
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test BOQ Work Type"}).insert()
+		road = self.task("Road Works", group=True, project=project.name).name
+		culverts = self.task("Culverts", road, group=True, project=project.name).name
+		pipe = self.task("Pipe culvert", culverts, project=project.name).name
+		cut = self.task("Cut to spoil", road, project=project.name).name
+		bridges = self.task("Structures", group=True, project=project.name)
+		deck = self.task("Deck slab", bridges.name, project=project.name).name
+
+		def work_type(*names):
+			return [frappe.db.get_value("Task", name, report_type.FIELD) for name in names]
+
+		# Every task is Normal by default, whatever its name.
+		self.assertEqual(work_type(road, culverts, pipe, cut, bridges.name, deck), ["Normal"] * 6)
+		# Set on a section from the tree: the section and everything under it.
+		result = report_type.set_report_type(culverts, "Structure")
+		self.assertEqual(result["updated"], 2)
+		self.assertEqual(work_type(culverts, pipe, cut), ["Structure", "Structure", "Normal"])
+		# A new task under a Structure group is Structure.
+		box = self.task("Box culvert", culverts, project=project.name).name
+		self.assertEqual(work_type(box), ["Structure"])
+		# Saving a group with a new Work Type on its form passes it down too.
+		bridges.reload()
+		bridges.set(report_type.FIELD, "Structure")
+		bridges.save()
+		self.assertEqual(work_type(deck), ["Structure"])
+		# The tree gets each row's Work Type for its colour.
+		nodes = {n["value"]: n for n in task_tree.get_boq_tree_nodes(parent=road, project=project.name)}
+		self.assertEqual((nodes[culverts]["report_type"], nodes[cut]["report_type"]), ("Structure", "Normal"))
+		with self.refused("Work Type must be"):
+			report_type.set_report_type(cut, "Somewhere")

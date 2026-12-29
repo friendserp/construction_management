@@ -120,6 +120,10 @@ function with_task_tree(rows, frm, task_of, scope) {
 		});
 	}
 	keyed.sort((a, b) => a.lft - b.lft || a.position - b.position);
+	const group_structure = {};
+	(taskGroupCache[frm.doc.project] || []).forEach((group) => {
+		group_structure[group.name] = cint(group.structure);
+	});
 	const result = [];
 	let current = [];
 	let seq = 0;
@@ -134,6 +138,8 @@ function with_task_tree(rows, frm, task_of, scope) {
 					row_type: "Section",
 					description: [group.pay_item_no, group.subject].filter(Boolean).join(" "),
 					level,
+					report_type: group.report_type || "",
+					structure: group_structure[group.name] || 0,
 				});
 			}
 			current = path;
@@ -466,7 +472,7 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_machinery_evaluation",
 		groups: ["", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_master_pct"), PCT_FIELD("utilization_pct"), "remarks"],
+		fields: [{ text: true, compute: (row) => (row.s_no ? String(row.s_no) : "") }, "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_master_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
 			// No., type, owner, plate and planned hour; availability and utilization (tail) are the
 			// machine's, not each task's: one cell per machine.
@@ -482,7 +488,7 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_sub_work_evaluation",
 		groups: ["", "", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
 		columns: ["No.", "Subcontractor", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ compute: (row) => row.s_no || "" }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
+		fields: [{ text: true, compute: (row) => (row.s_no ? String(row.s_no) : "") }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
 			columns: [0, 1, 2, 3, 4, 15],
 			tail_columns: [3, 2],
@@ -1661,7 +1667,7 @@ function fetch_structure_income_task_values(frm, cdt, cdn) {
 		refresh_child_row(frm, cdt, cdn);
 		recalculate_all(frm);
 		frappe.show_alert({
-			message: __("Task {0} is not in the Structure main group.", [task_id]),
+			message: __("Task {0} is not a structure item: set its Work Type to Structure in the task tree.", [task_id]),
 			indicator: "red",
 		});
 		return;
@@ -2448,155 +2454,65 @@ function build_dr_summary(frm) {
 	});
 }
 
+// DR Summary tab = Excel "DR Summery" sheet, rendered on the server from the form's current values
+// (dr_summary_report + templates/dr_summary.html), the same template as the print format.
 function render_dr_summary(frm) {
+	if (!frm.get_field("dr_summary_html")) return;
+	clearTimeout(frm.__dm_dr_timer);
+	frm.__dm_dr_timer = setTimeout(() => load_dr_summary(frm), 600);
+}
+
+function load_dr_summary(frm) {
 	const field = frm.get_field("dr_summary_html");
-	if (!field) return;
-	const esc = frappe.utils.escape_html;
-	const money = (value) => format_num(flt(value), 2);
-	const percent = (value) => {
-		const text = format_num(flt(value), 2);
-		return text ? `${text}%` : "";
-	};
-	const rows = [
-		[__("Operating Hours"), format_num(frm.doc.dr_total_operating_hr, 2)],
-		[__("Average Machine Efficiency"), percent(frm.doc.dr_average_efficiency_pct)],
-		[__("Material Utilization"), percent(frm.doc.dr_material_utilization_pct)],
-		[__("Manpower Utilization"), percent(frm.doc.dr_manpower_utilization_pct)],
-		[__("Total Income"), money(frm.doc.dr_total_income)],
-		[__("Total Expense"), money(frm.doc.dr_total_expense)],
-		[__("Total Profit"), money(frm.doc.dr_total_profit)],
-		[__("Profit %"), percent(frm.doc.dr_profit_pct)],
-	];
-	set_html_content(
-		field,
-		`<div style="font-weight:600;margin-bottom:4px">${esc(__("DR Summary"))}</div><table class="table table-bordered" style="margin:0"><tbody>${rows
-			.map(
-				([label, value]) =>
-					`<tr><th style="width:45%">${esc(label)}</th><td style="text-align:right">${esc(
-						value
-					)}</td></tr>`
-			)
-			.join("")}</tbody></table>${dr_machine_table(frm)}`
-	);
-}
-
-// Excel "DR Summery": one block per machine (mirrors dr_summary_blocks in daily_monitoring.py).
-function dr_summary_blocks(frm) {
-	const own = frm.doc.daily_machinery_evaluation || [];
-	const sub = frm.doc.daily_sub_work_evaluation || [];
-	const fuel_by_plate = {};
-	(frm.doc.daily_fuel || []).forEach((row) => {
-		if (row.plate_no) fuel_by_plate[row.plate_no] = row;
-	});
-	const blocks = new Map();
-	[...own, ...sub].forEach((row) => {
-		const plate = row.plate_no || row.plate_number || "";
-		const key = `${row.subcontractor || ""}|${plate || row.machinery || row.name}`;
-		if (!blocks.has(key)) {
-			const fuel = fuel_by_plate[row.plate_no];
-			const expected = fuel ? flt(fuel.expected_fuel) : 0;
-			blocks.set(key, {
-				machine: row.machinery || "",
-				plate: plate_label(row.plate_no) || row.plate_number || "",
-				ownership: row.subcontractor ? __("Sub: {0}", [row.subcontractor]) : row.ownership || "",
-				rows: [],
-				operating_hr: 0,
-				idle_hr: 0,
-				down_hr: 0,
-				mobilization_hr: 0,
-				remarks: [],
-				fuel: fuel
-					? {
-							taken: flt(fuel.actual_fuel),
-							reading_diff: flt(fuel.traveling_hr),
-							reading_type: fuel.reading_type || "Hour",
-							consumption: flt(fuel.actual_hourly_consumption),
-							standard: flt(fuel.standard_rate),
-							efficiency: expected ? flt((flt(fuel.actual_fuel) / expected) * 100, 2) : null,
-					  }
-					: null,
-			});
-		}
-		const block = blocks.get(key);
-		const status = row.oid || "Operational";
-		const operational = status === "Operational";
-		const hours = operational ? flt(row.operating_hr) : flt(row.duration_hr);
-		const qty = operational ? flt(row.actual_qty) : 0;
-		const actual_output = operational && hours ? flt(qty / hours, 2) : 0;
-		const expected_output = operational ? flt(row.standard_output) : 0;
-		const reason = status === "Idle" ? row.idle_reason : status === "Down" ? row.down_reason : "";
-		block.rows.push({
-			work: operational ? row.activity || row.task || "" : [__(status), reason].filter(Boolean).join(" "),
-			station: [row.station_start, row.station_end].filter(Boolean).join(" - "),
-			hours: flt(hours, 2),
-			qty: flt(qty, 2),
-			unit: row.unit || "",
-			actual_output,
-			expected_output,
-			efficiency: expected_output && hours ? flt((actual_output / expected_output) * 100, 2) : null,
-		});
-		block.operating_hr += flt(row.operating_hr);
-		block.idle_hr += flt(row.idle_hr);
-		block.down_hr += flt(row.down_hr);
-		block.mobilization_hr += flt(row.mobilization_hr);
-		if (row.remarks && !block.remarks.includes(row.remarks)) block.remarks.push(row.remarks);
-	});
-	return [...blocks.values()].map((block) => {
-		const rated = block.rows.filter((r) => r.efficiency !== null).map((r) => r.efficiency);
-		block.average_efficiency = rated.length ? flt(rated.reduce((a, b) => a + b, 0) / rated.length, 2) : null;
-		return block;
-	});
-}
-
-function dr_machine_table(frm) {
-	const esc = frappe.utils.escape_html;
-	const num = (value) => (value === null || value === undefined ? "" : format_num(value, 2));
-	const percent = (value) => (value === null || value === undefined ? "" : `${format_num(value, 2)}%`);
-	const blocks = dr_summary_blocks(frm);
-	if (!blocks.length) {
-		return `<div class="text-muted" style="margin-top:12px">${esc(
-			__("The machine table fills in from Work Evaluation and Fuel.")
-		)}</div>`;
-	}
-	const head = [
-		"Sr.No", "Machinery Description", "Rental / Own", "Work Description", "Station", "Working Hour [Hr]",
-		"Executed Qty", "Actual Output [Unit/Hr]", "Expected Output [Unit/Hr]", "Work Efficiency", "Fuel Taken [Lit]",
-		"Engine Reading Difference", "Hourly Fuel Consumption", "Standard Fuel Consumption", "Fuel Efficiency", "Remark",
-	].map((label) => `<th>${esc(__(label))}</th>`).join("");
-	const body = blocks
-		.map((block, index) => {
-			const span = block.rows.length;
-			const fuel = block.fuel || {};
-			const lead = (cell) => `<td rowspan="${span + 4}" style="vertical-align:top">${cell}</td>`;
-			const fuel_cells = (cell) => `<td rowspan="${span}" style="text-align:right;vertical-align:top">${cell}</td>`;
-			const rows = block.rows
-				.map((row, i) => {
-					const first = i === 0;
-					return `<tr>
-						${first ? lead(index + 1) + lead(`<b>${esc(block.machine)}</b><br>${esc(block.plate)}`) + lead(esc(block.ownership)) : ""}
-						<td>${esc(row.work)}</td><td>${esc(row.station)}</td>
-						<td style="text-align:right">${num(row.hours)}</td>
-						<td style="text-align:right">${num(row.qty)} ${esc(row.unit)}</td>
-						<td style="text-align:right">${num(row.actual_output)}</td>
-						<td style="text-align:right">${num(row.expected_output)}</td>
-						<td style="text-align:right">${percent(row.efficiency)}</td>
-						${first ? fuel_cells(num(fuel.taken)) + fuel_cells(num(fuel.reading_diff)) + fuel_cells(num(fuel.consumption)) + fuel_cells(num(fuel.standard)) + fuel_cells(percent(fuel.efficiency)) + `<td rowspan="${span + 4}" style="vertical-align:top">${esc(block.remarks.join("; "))}</td>` : ""}
-					</tr>`;
-				})
-				.join("");
-			const total = (label, value, extra = "") =>
-				`<tr style="background:var(--subtle-fg, #f8f8f8)"><td colspan="2" style="text-align:right">${esc(__(label))}</td><td style="text-align:right">${num(value)}</td>${extra}</tr>`;
-			return (
-				rows +
-				total("Total Operation Hr", block.operating_hr, `<td colspan="3" style="text-align:right">${esc(__("Average Efficiency"))}</td><td style="text-align:right">${percent(block.average_efficiency)}</td><td colspan="5"></td>`) +
-				total("Total Idle Hr", block.idle_hr, '<td colspan="9"></td>') +
-				total("Total Down Hr", block.down_hr, '<td colspan="9"></td>') +
-				total("Total Mobilization Hr", block.mobilization_hr, '<td colspan="9"></td>')
+	if (!field || !frm.doc || frm.doc.doctype !== "Daily Monitoring") return;
+	const seq = (frm.__dm_dr_seq = (frm.__dm_dr_seq || 0) + 1);
+	frappe
+		.call({ method: `${NS}.get_dr_summary_html`, type: "POST", args: { doc: frm.doc } })
+		.then((r) => {
+			if (seq !== frm.__dm_dr_seq || !frm.doc) return;
+			const html = r.message || "";
+			frm.__dm_dr_html = html;
+			const esc = frappe.utils.escape_html;
+			set_html_content(
+				field,
+				`<div class="dm-dr-toolbar" style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px">
+					<button class="btn btn-default btn-xs" data-dm-dr="print">${frappe.utils.icon("printer", "xs")} ${esc(__("Print"))}</button>
+				</div>
+				<div class="dm-dr-paper" style="background:#fff;padding:10px;border:1px solid var(--border-color);border-radius:6px;min-width:1100px">${html}</div>`
 			);
-		})
-		.join("");
-	return `<div style="font-weight:600;margin:14px 0 4px">${esc(__("Daily Work Efficiency and Fuel Utilization"))}</div>
-		<div style="overflow-x:auto"><table class="table table-bordered table-sm" style="margin:0;font-size:12px"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+			field.$wrapper
+				.find('[data-dm-dr="print"]')
+				.off("click")
+				.on("click", () => print_dr_summary(frm));
+		});
+}
+
+function print_dr_summary(frm) {
+	// A submitted report prints through the "Daily Report Summary" format (letter head, signatures);
+	// a draft is printed straight from the tab, as the site does not allow printing drafts.
+	if (frm.doc.docstatus === 1) {
+		const params = new URLSearchParams({
+			doctype: frm.doctype,
+			name: frm.doc.name,
+			format: "Daily Report Summary",
+			no_letterhead: 0,
+		});
+		window.open(`/printview?${params.toString()}`, "_blank");
+		return;
+	}
+	const win = window.open("", "_blank");
+	if (!win) {
+		frappe.msgprint(__("Allow pop-ups for this site to print."));
+		return;
+	}
+	win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+		<title>${frappe.utils.escape_html(__("DR Summary") + " " + (frm.doc.name || ""))}</title>
+		<style>@page { size: A4 landscape; margin: 8mm; } body { margin: 0; }
+		.drs tr, .drs td { page-break-inside: avoid; } .drs thead { display: table-header-group; }</style>
+		</head><body>${frm.__dm_dr_html || ""}</body></html>`);
+	win.document.close();
+	win.focus();
+	setTimeout(() => win.print(), 300);
 }
 
 function machinery_operating_hours(row) {
@@ -4057,7 +3973,66 @@ function table_merge_plan(layout, rows) {
 	return plan;
 }
 
+// ── report tables: one stylesheet for every HTML table of the form ──────────────────────
+// Card with a title bar, sticky two-row header, zebra rows, numbers right-aligned in tabular
+// figures, long descriptions wrapped, task tree headings as tinted bands and totals in bold.
+// Colours come from the desk's CSS variables, so the tables follow light and dark mode.
+const DM_TABLE_CSS = `
+.dm-card { border: 1px solid var(--border-color, #e2e6e9); border-radius: 10px; margin: 4px 0 14px;
+	background: var(--card-bg, #fff); box-shadow: 0 1px 2px rgba(25, 39, 52, .05); overflow: hidden; }
+.dm-card-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+	border-bottom: 1px solid var(--border-color, #e2e6e9); background: var(--subtle-fg, #f8f9fa); }
+.dm-card-title { font-weight: 600; font-size: 13px; color: var(--heading-color, #1f272e); }
+.dm-card-count { margin-left: auto; font-size: 11px; color: var(--text-muted, #6c7680);
+	background: var(--control-bg, #f3f3f3); border-radius: 10px; padding: 1px 8px; }
+.dm-scroll { max-height: 70vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+.dm-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%;
+	font-size: 11.5px; color: var(--text-color, #1f272e); }
+.dm-table thead { position: sticky; top: 0; z-index: 2; }
+.dm-table th { background: var(--subtle-fg, #f8f9fa);
+	color: var(--text-muted, #6c7680); font-weight: 600; font-size: 10.5px; text-align: center;
+	padding: 6px 8px; white-space: nowrap; border-bottom: 1px solid var(--border-color, #e2e6e9);
+	border-right: 1px solid var(--border-color, #e2e6e9); }
+.dm-table th.dm-group { background: var(--control-bg, #f0f2f4); color: var(--text-color, #1f272e); }
+.dm-table td { padding: 4px 8px; white-space: nowrap; vertical-align: middle;
+	border-bottom: 1px solid var(--border-color, #eef0f2); border-right: 1px solid var(--border-color, #eef0f2); }
+.dm-table th:last-child, .dm-table td:last-child { border-right: 0; }
+.dm-table tbody tr.dm-row:nth-child(even) td { background: var(--subtle-accent, #fafbfc); }
+.dm-table tbody tr.dm-row:hover td { background: var(--highlight-color, #f0f6ff); }
+.dm-table td.dm-num { text-align: right; font-variant-numeric: tabular-nums; }
+.dm-table td.dm-index { text-align: center; color: var(--text-muted, #6c7680); }
+.dm-table td.dm-text-long { white-space: normal; min-width: 260px; max-width: 460px; line-height: 1.35; }
+.dm-table td.dm-merged { background: var(--card-bg, #fff); }
+.dm-table tr.dm-section td { font-weight: 600; border-right: 0; padding-top: 5px; padding-bottom: 5px; }
+.dm-table tr.dm-level-0 td { background: #e7eef7; color: #1e3a5f; box-shadow: inset 3px 0 0 #4a7fc1; }
+.dm-table tr.dm-level-1 td { background: #f0f4fa; color: #2b4a70; }
+.dm-table tr.dm-level-2 td { background: #f6f8fc; color: #3c5678; font-weight: 500; }
+.dm-table tr.dm-section.dm-structure.dm-level-0 td { background: #fbeee2; color: #6b3a10; box-shadow: inset 3px 0 0 #e0883a; }
+.dm-table tr.dm-section.dm-structure.dm-level-1 td { background: #fcf3ea; color: #7a4518; }
+.dm-table tr.dm-section.dm-structure.dm-level-2 td { background: #fdf8f2; color: #85511f; }
+.dm-table tr.dm-subtotal td { background: var(--subtle-fg, #f6f8f9); font-weight: 600; }
+.dm-table tr.dm-total td { background: #eaf6ee; color: #1d5a32; font-weight: 700;
+	border-top: 2px solid #9fd3b0; }
+.dm-table td.dm-empty { text-align: center; color: var(--text-muted, #8d99a6); padding: 14px; font-style: italic; }
+[data-theme="dark"] .dm-table tr.dm-level-0 td { background: #1f2d3d; color: #cfe0f5; }
+[data-theme="dark"] .dm-table tr.dm-level-1 td { background: #1b2734; color: #c2d4ea; }
+[data-theme="dark"] .dm-table tr.dm-level-2 td { background: #18222d; color: #b5c7dd; }
+[data-theme="dark"] .dm-table tr.dm-section.dm-structure.dm-level-0 td { background: #3a2a1c; color: #f5d9bd; }
+[data-theme="dark"] .dm-table tr.dm-section.dm-structure.dm-level-1 td { background: #33251a; color: #ecceb0; }
+[data-theme="dark"] .dm-table tr.dm-section.dm-structure.dm-level-2 td { background: #2c2117; color: #e1c3a4; }
+[data-theme="dark"] .dm-table tr.dm-total td { background: #1d3326; color: #bfe6cc; }
+`;
+
+function ensure_table_styles() {
+	if (document.getElementById("dm-table-styles")) return;
+	const style = document.createElement("style");
+	style.id = "dm-table-styles";
+	style.textContent = DM_TABLE_CSS;
+	document.head.appendChild(style);
+}
+
 function table_html(layout, rows, frm) {
+	ensure_table_styles();
 	const esc = frappe.utils.escape_html;
 	const visible_rows = (rows || []).filter(
 		(row) => row.row_type !== "Total" || row_has_value(row, layout, frm)
@@ -4066,21 +4041,27 @@ function table_html(layout, rows, frm) {
 	const body = visible_rows
 		.map((row, index) => table_row_html(layout, row, index, frm, merge_plan[index]))
 		.join("");
-	return `<div style="margin-bottom:8px"><div style="font-weight:600;margin-bottom:4px">${esc(
-		layout.title
-	)}</div><table class="table table-bordered" style="margin:0;font-size:11px;width:max-content;min-width:100%;white-space:nowrap"><thead>${table_header_html(
+	const items = visible_rows.filter(
+		(row) => row.row_type !== "Section" && !is_evaluation_total_row(row) && row.section !== "Total"
+	).length;
+	const empty = `<tr><td class="dm-empty" colspan="${(layout.fields || []).length || 1}">${esc(
+		__("Nothing here yet")
+	)}</td></tr>`;
+	return `<div class="dm-card"><div class="dm-card-head"><span class="dm-card-title">${esc(
+		__(layout.title)
+	)}</span>${
+		items ? `<span class="dm-card-count">${esc(__("{0} rows", [items]))}</span>` : ""
+	}</div><div class="dm-scroll"><table class="dm-table"><thead>${table_header_html(
 		layout
-	)}</thead><tbody>${body}</tbody></table></div>`;
+	)}</thead><tbody>${body || empty}</tbody></table></div></div>`;
 }
 
 function table_header_html(layout) {
 	const esc = frappe.utils.escape_html;
 	const columns = layout.columns || [];
 	const groups = layout.groups || [];
-	const th = (label, attributes = "", background = "#f7f9fb") =>
-		`<th${attributes} style="text-align:center;background:${background};border:1px solid #d1d8dd;white-space:nowrap">${esc(
-			label
-		)}</th>`;
+	const th = (label, attributes = "", css = "") =>
+		`<th${attributes}${css ? ` class="${css}"` : ""}>${esc(__(label))}</th>`;
 	const has_group_row =
 		groups.length === columns.length && groups.some((label) => Boolean(label));
 	if (!has_group_row) {
@@ -4100,7 +4081,7 @@ function table_header_html(layout) {
 		while (index + span < columns.length && groups[index + span] === label) {
 			span += 1;
 		}
-		group_cells.push(th(label, ` colspan="${span}"`, "#eef3f8"));
+		group_cells.push(th(label, ` colspan="${span}"`, "dm-group"));
 		for (let offset = index; offset < index + span; offset += 1) {
 			column_cells.push(th(columns[offset]));
 		}
@@ -4108,6 +4089,8 @@ function table_header_html(layout) {
 	}
 	return `<tr>${group_cells.join("")}</tr><tr>${column_cells.join("")}</tr>`;
 }
+
+const NUMERIC_TEXT = /^-?[\d,]+(\.\d+)?%?$/;
 
 function table_row_html(layout, row, index, frm, merge_info) {
 	const esc = frappe.utils.escape_html;
@@ -4117,28 +4100,39 @@ function table_row_html(layout, row, index, frm, merge_info) {
 	);
 	const spans = (merge_info && merge_info.spans) || {};
 	const is_section = row.row_type === "Section";
+	const is_subtotal = row.row_type === "Subtotal";
 	const is_total =
-		is_evaluation_total_row(row) ||
-		row.section === "Total" ||
-		/^Total/.test(String(row.description || ""));
+		!is_subtotal &&
+		(is_evaluation_total_row(row) || row.section === "Total" || /^Total/.test(String(row.description || "")));
 	if (is_section) {
 		const label = row.s_no ? `${row.s_no} ${row.description || ""}` : row.description || "";
-		// Task tree headings: deeper groups are indented and lighter.
-		const level = cint(row.level);
-		const background = ["#dbe5f1", "#e8eef5", "#f1f5f9"][Math.min(level, 2)];
-		return `<tr><td colspan="${values.length}" style="background:${background};font-weight:600;border:1px solid #d1d8dd;padding:2px 4px 2px ${4 + level * 16}px">${esc(
-			label
-		)}</td></tr>`;
+		// Task tree headings: one tinted band per level, deeper ones indented and lighter;
+		// Structure groups (Work Type on the task) are warm, Normal ones cool.
+		const level = Math.min(cint(row.level), 2);
+		const structure = row.report_type === "Structure" || row.structure;
+		return `<tr class="dm-section dm-level-${level}${structure ? " dm-structure" : ""}"><td colspan="${
+			values.length
+		}" style="padding-left:${10 + cint(row.level) * 18}px">${esc(label)}</td></tr>`;
 	}
-	const row_style = is_total ? ' style="background:#eef8f1;font-weight:600"' : "";
-	return `<tr${row_style}>${values
+	const row_class = is_total ? "dm-total" : is_subtotal ? "dm-subtotal" : "dm-row";
+	return `<tr class="${row_class}">${values
 		.map((value, field_index) => {
 			const span = spans[field_index];
 			if (span === 0) return "";
+			const text = table_cell_value(value);
+			const classes = [];
+			const field = fields[field_index];
+			// Text columns (pay item no., plate) stay left even when they look like a number;
+			// a computed text column is a number only when it is a percent.
+			const text_field = field && typeof field === "object" && field.text;
+			if (field === "@index" || (field_index === 0 && /^\d+$/.test(text))) classes.push("dm-index");
+			else if (typeof value === "number" || (text_field ? /%$/.test(text) : NUMERIC_TEXT.test(text)))
+				classes.push("dm-num");
+			else if (text.length > 48) classes.push("dm-text-long");
+			if (span > 1) classes.push("dm-merged");
 			const rowspan = span > 1 ? ` rowspan="${span}"` : "";
-			return `<td${rowspan} style="border:1px solid #d1d8dd;padding:2px 4px;white-space:nowrap;vertical-align:middle">${esc(
-				table_cell_value(value)
-			)}</td>`;
+			const css = classes.length ? ` class="${classes.join(" ")}"` : "";
+			return `<td${rowspan}${css}>${esc(text)}</td>`;
 		})
 		.join("")}</tr>`;
 }

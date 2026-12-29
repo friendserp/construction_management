@@ -93,6 +93,58 @@ frappe.provide("frappe.treeview_settings");
 		)}">${pay}<span class="boq-desc">${is_group ? `<strong>${title}</strong>` : title}</span></span>`;
 	}
 
+	// ── Work Type: Normal / Structure (see report_type.py) ─────────────────────────────────
+	// Rows reported on Daily Monitoring's Structure Income tab get a light warm tint.
+	function report_row_class(data) {
+		return data.report_type === "Structure" ? " boq-in-structure" : "";
+	}
+
+	function set_report_tab(node) {
+		const data = node.data || {};
+		const is_group = cint(data.is_group);
+		const dialog = new frappe.ui.Dialog({
+			title: __("Work Type: {0}", [data.title || node.label]),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "value",
+					label: __("Work Type"),
+					options: [
+						{ value: "Normal", label: __("Normal (Physical Progress)") },
+						{ value: "Structure", label: __("Structure (Structure Income)") },
+					],
+					default: data.report_type === "Structure" ? "Structure" : "Normal",
+				},
+				{
+					fieldtype: "HTML",
+					fieldname: "help",
+					options: `<div class="text-muted small">${
+						is_group
+							? __("Every task under this group gets the same Work Type.")
+							: __("Only this pay item.")
+					} ${__("Draft Daily Monitoring reports move the item when they are next saved.")}</div>`,
+				},
+			],
+			primary_action_label: __("Save"),
+			primary_action(values) {
+				frappe
+					.call({
+						method: "construction_management.report_type.set_report_type",
+						args: { task: node.label, value: values.value || "Normal" },
+						freeze: true,
+					})
+					.then((r) => {
+						dialog.hide();
+						const updated = (r.message && r.message.updated) || 1;
+						frappe.show_alert({ message: __("Work Type saved on {0} tasks", [updated]), indicator: "green" }, 3);
+						reload_group(node.parent_node);
+						if (node.expanded) reload_group(node);
+					});
+			},
+		});
+		dialog.show();
+	}
+
 	function root_label(node) {
 		const data = node.data || {};
 		const amount = data.amount === undefined ? "" : fmt_currency(data.amount || 0, data);
@@ -141,7 +193,9 @@ frappe.provide("frappe.treeview_settings");
 			const empty = !flt(data.amount);
 			const amount = empty ? "—" : fmt_currency(data.amount, data);
 			const amount_title = empty ? __("No pay items with an amount yet") : full_value(data.amount, data, true);
-			return `<span class="boq-tree-row boq-tree-group boq-level-${level}${empty ? " boq-empty" : ""}">
+			return `<span class="boq-tree-row boq-tree-group boq-level-${level}${empty ? " boq-empty" : ""}${report_row_class(
+				data
+			)}">
 				${main_cell(data, true, depth_of(node))}
 				${cell("unit", "")}
 				${cell("qty", "")}
@@ -159,7 +213,7 @@ frappe.provide("frappe.treeview_settings");
 
 		const rate_title = full_value(data.unit_rate, data, true);
 		const amount_title = full_value(data.amount, data, true);
-		return `<span class="boq-tree-row boq-tree-item">
+		return `<span class="boq-tree-row boq-tree-item${report_row_class(data)}">
 			${main_cell(data, false, depth_of(node))}
 			${cell("unit", esc(data.uom))}
 			${cell("qty", fmt_qty(data.qty), full_value(data.qty, data))}
@@ -579,6 +633,12 @@ frappe.provide("frappe.treeview_settings");
 			click: edit_line,
 		},
 		{
+			label: __("Work Type"),
+			icon: "tag",
+			condition: (node) => !node.is_root && !is_operation(node) && frappe.model.can_write("Task"),
+			click: set_report_tab,
+		},
+		{
 			label: __("Add Multiple"),
 			icon: "list-plus",
 			condition: (node) => is_group_node(node) && frappe.model.can_create("Task"),
@@ -666,6 +726,12 @@ frappe.provide("frappe.treeview_settings");
 				outline: none; box-shadow: none; border: 1px solid var(--border-color, #e2e6e9);
 				border-radius: 6px !important; margin: 0 !important; font-size: 12px; padding: 2px 8px;
 			}
+
+			/* ── Work Type ── */
+			/* rows reported on Structure Income: a light warm tint over the whole row */
+			.boq-task-tree .tree .tree-link:has(.boq-in-structure) { background: #fff7ef; }
+			.boq-task-tree .tree .tree-link:has(.boq-in-structure):hover { background: #fdeedf; }
+			[data-theme="dark"] .boq-task-tree .tree .tree-link:has(.boq-in-structure) { background: #2e241b; }
 
 			/* ── row layout ── */
 			.boq-tree-row {

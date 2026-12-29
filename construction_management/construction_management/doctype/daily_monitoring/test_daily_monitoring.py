@@ -8,6 +8,8 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from construction_management.construction_management.doctype.daily_monitoring.daily_monitoring import (
+	dr_summary_report,
+	render_dr_summary,
 	_build_detail_expense,
 	_fill_previous_resources,
 	EQUIPMENT_TABLE,
@@ -523,7 +525,7 @@ class TestDailyMonitoring(FrappeTestCase):
 		data = get_daily_costs("Furi Hanna Road", "2026-10-30")
 		manpower = {row["labor"]: row for row in data["manpower"]}
 		material = {row["item_code"]: row for row in data["material"]}
-		self.assertEqual(manpower["Daily Labour"]["quantity"], 34)
+		self.assertEqual(manpower["Daily Labour"]["quantity"], 32)  # 34 rows, 2 absent
 		self.assertEqual(manpower["Daily Labour"]["this_period_expense"], 17056.25)
 		self.assertEqual(manpower["Daily Labour"]["employee_type"], "Daily Labour Employee")
 		self.assertEqual(manpower["Project Manager"]["this_period_expense"], 7906.0)
@@ -1148,6 +1150,57 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual(block.average_efficiency, 77.5)
 		self.assertEqual(block.rows[1].work, "Idle Rain")
 
+	def test_dr_summary_report_like_excel(self):
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DR Summary"}).insert(ignore_permissions=True)
+		task = frappe.get_doc({"doctype": "Task", "subject": "Masonry", "project": project.name}).insert(
+			ignore_permissions=True
+		)
+		material = frappe.get_all("Material", pluck="name", limit=1)
+		labour = frappe.get_all("Manpower", pluck="name", limit=1)
+		if not material or not labour:
+			self.skipTest("needs a Material and a Manpower record")
+		cbd = frappe.get_doc({
+			"doctype": "Cost Break Down", "task": task.name, "hourly_output_mp": 1,
+			"materials": [{"item": material[0], "qty": 1.3}],
+			"manpowers": [{"labour": labour[0], "no": 4, "uf": 1}],
+		}).insert(ignore_permissions=True, ignore_mandatory=True)
+		self.assertTrue(cbd.name)
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.project = project.name
+		doc.set("daily_structure_income", [{
+			"task": task.name, "activity": "Masonry", "uom": "m3", "executed_qty": 10,
+			"material": material[0], "material_qty": 15, "manpower": labour[0], "manpower_qty": 32,
+		}])
+		doc.set("daily_manpower", [
+			{"labor": labour[0], "description": "Project Manager", "employee_type": "Employee", "quantity": 1,
+			 "this_period_expense": 900, "previous_expense": 100, "to_date_expense": 1000},
+			{"labor": labour[0], "description": "Mason", "employee_type": "Daily Labour Employee", "quantity": 4,
+			 "this_period_expense": 400},
+		])
+		doc.set("income_expense_summary", [{"section": "Total", "current_income_amount": 2000}])
+		doc.set("detail_expense", [
+			{"s_no": "1.1.1", "row_type": "Detail", "current_amount": 400},
+			{"s_no": "1.2.1", "row_type": "Detail", "current_amount": 900},
+			{"s_no": "5.1", "row_type": "Detail", "current_amount": 200},
+			{"s_no": "1.2", "row_type": "Section", "current_amount": 999},
+		])
+		report = dr_summary_report(doc)
+		crew = report.crew[0]
+		# 15 used on 10 m3 = 1.5 per unit against 1.3 standard; 4 men give 1 m3/hr = 0.25 per man-hour.
+		self.assertEqual((crew.actual_per_unit, crew.standard_per_unit), (1.5, 1.3))
+		self.assertEqual(crew.material_efficiency, 86.67)
+		self.assertEqual((crew.output_per_mh, crew.expected_qty, crew.manpower_efficiency), (0.25, 8.0, 125.0))
+		self.assertEqual((report.manpower_direct, report.manpower_indirect), (400.0, 900.0))
+		self.assertEqual([r.position for r in report.indirect_manpower], ["Project Manager"])
+		self.assertEqual(report.indirect_totals.to_date, 1000.0)
+		lines = {line.label: line.amount for line in report.expense_lines}
+		self.assertEqual((lines["Man Power Expense"], lines["Material Cost"]), (1300.0, 200.0))
+		self.assertEqual((report.total_expense, report.profit, report.profit_pct), (1500.0, 500.0, 25.0))
+		html = render_dr_summary(doc)
+		for text in ("DAILY WORK EFFICIENCY AND MATERIAL UTILIZATION", "Income and Expense For Main Contractor",
+				"Indirect Manpower (Permanent Employees)", "Project Manager", "86.67%"):
+			self.assertIn(text, html)
+
 	def test_all_pay_items_listed_in_boq_order(self):
 		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DM All Items"}).insert(ignore_permissions=True)
 
@@ -1157,6 +1210,7 @@ class TestDailyMonitoring(FrappeTestCase):
 
 		road = task("Road Works", group=1)
 		structure = task("Structure Works", group=1)
+		frappe.db.set_value("Task", structure, "custom_report_type", "Structure")  # Work Type
 		t1, t2 = task("Excavation", road), task("Sub-base", road)
 		s1 = task("Box culvert", structure)
 		doc = frappe.new_doc("Daily Monitoring")
@@ -1184,6 +1238,31 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual(set(groups), {road, structure, sub, empty})
 		self.assertEqual([g["subject"] for g in groups[empty]["path"]], ["Road Works"])
 		self.assertEqual((groups[road]["structure"], groups[structure]["structure"]), (0, 1))
+
+	def test_daily_report_tab_moves_empty_rows(self):
+		from construction_management import report_type
+
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DM Tab"}).insert(ignore_permissions=True)
+
+		def task(subject, parent=None, group=0):
+			return frappe.get_doc({"doctype": "Task", "subject": subject, "project": project.name,
+				"parent_task": parent, "is_group": group}).insert(ignore_permissions=True).name
+
+		road = task("Road Works", group=1)
+		culverts = task("Culverts", road, group=1)
+		pipe, slab = task("Pipe culvert", culverts), task("Slab culvert", culverts)
+		cut = task("Cut to spoil", road)
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.update({"project": project.name, "list_all_pay_items": 1})
+		_fill_all_pay_items(doc)
+		self.assertEqual([r.task for r in doc.daily_progress], [pipe, slab, cut])
+		doc.daily_progress[1].executed_qty = 3  # typed figures keep a row where it is
+
+		report_type.set_report_type(culverts, "Structure")
+		_fill_all_pay_items(doc)
+		self.assertEqual([r.task for r in doc.daily_progress], [slab, cut])
+		self.assertEqual([r.task for r in doc.daily_structure_income], [pipe])
+		self.assertEqual(get_task_groups(project.name)[1]["report_type"], "Structure")
 
 	def test_previous_equipment_and_material_listed(self):
 		last = {

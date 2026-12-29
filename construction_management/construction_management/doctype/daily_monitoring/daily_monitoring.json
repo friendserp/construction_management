@@ -1145,53 +1145,61 @@
   {
    "fieldname": "dr_summary_section",
    "fieldtype": "Section Break",
-   "label": "DR Summary - computed from Work Evaluation, income, expense and utilization tables"
+   "hide_border": 1
   },
   {
    "fieldname": "dr_total_operating_hr",
    "fieldtype": "Float",
+   "hidden": 1,
    "label": "Total Operating Hours",
    "read_only": 1
   },
   {
    "fieldname": "dr_average_efficiency_pct",
    "fieldtype": "Percent",
+   "hidden": 1,
    "label": "Average Efficiency %",
    "read_only": 1
   },
   {
    "fieldname": "dr_material_utilization_pct",
    "fieldtype": "Percent",
+   "hidden": 1,
    "label": "Material Utilization %",
    "read_only": 1
   },
   {
    "fieldname": "dr_manpower_utilization_pct",
    "fieldtype": "Percent",
+   "hidden": 1,
    "label": "Manpower Utilization %",
    "read_only": 1
   },
   {
    "fieldname": "dr_total_income",
    "fieldtype": "Currency",
+   "hidden": 1,
    "label": "DR Total Income",
    "read_only": 1
   },
   {
    "fieldname": "dr_total_expense",
    "fieldtype": "Currency",
+   "hidden": 1,
    "label": "DR Total Expense",
    "read_only": 1
   },
   {
    "fieldname": "dr_total_profit",
    "fieldtype": "Currency",
+   "hidden": 1,
    "label": "DR Total Profit",
    "read_only": 1
   },
   {
    "fieldname": "dr_profit_pct",
    "fieldtype": "Percent",
+   "hidden": 1,
    "label": "DR Profit %",
    "read_only": 1
   },
@@ -1215,7 +1223,7 @@
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-28 09:20:45.234116",
+ "modified": "2026-12-29 12:17:43.188957",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring",

@@ -10,6 +10,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, date_diff, flt, getdate
 
+from construction_management import report_type
 from construction_management.construction_management.doctype.work_operation.work_operation import (
 	resolve_operation,
 	task_operations,
@@ -198,7 +199,8 @@ def _task_cache(project):
 	rows = frappe.get_all(
 		"Task",
 		filters={"project": project},
-		fields=["name", "subject", "parent_task", "is_group", "custom_pay_item_no", "custom_unit_rate", "lft"],
+		fields=["name", "subject", "parent_task", "is_group", "custom_pay_item_no", "custom_unit_rate", "lft"]
+		+ ([report_type.FIELD] if report_type.has_field() else []),
 		order_by="name",
 	)
 	return {row.name: row for row in rows}
@@ -213,7 +215,14 @@ def _task_path(task, cache):
 	while parent in cache and parent not in seen:
 		seen.add(parent)
 		row = cache[parent]
-		path.append({"name": row.name, "subject": row.subject or row.name, "pay_item_no": row.custom_pay_item_no or ""})
+		path.append(
+			{
+				"name": row.name,
+				"subject": row.subject or row.name,
+				"pay_item_no": row.custom_pay_item_no or "",
+				"report_type": row.get(report_type.FIELD) or "",
+			}
+		)
 		parent = row.parent_task
 	return path[::-1]
 
@@ -230,8 +239,8 @@ def _task_main_group(task, cache):
 
 
 def _is_structure_task(task, cache):
-	main_group = _task_main_group(task, cache)
-	return bool(main_group and "structure" in (main_group.subject or "").lower())
+	# The task's Work Type: Normal or Structure (report_type.py).
+	return report_type.is_structure(task, cache)
 
 
 @frappe.whitelist()
@@ -284,6 +293,7 @@ def get_task_groups(project=None):
 			"lft": cint(row.lft),
 			"path": _task_path(row.name, cache),
 			"structure": 1 if _is_structure_task(row.name, cache) else 0,
+			"report_type": row.get(report_type.FIELD) or "",
 		}
 		for row in groups
 	]
@@ -298,9 +308,9 @@ def _validate_task_groups(doc):
 	for index, row in enumerate(doc.get("daily_structure_income") or [], start=1):
 		if row.task and not _is_structure_task(row.task, cache):
 			invalid.append(
-				_("Structure Income row {0}: {1} is not in the Structure main group.").format(
-					index, row.task
-				)
+				_(
+					"Structure Income row {0}: {1} is not a structure item. Set its Work Type to Structure in the task tree."
+				).format(index, row.task)
 			)
 	if invalid:
 		frappe.throw("<br>".join(invalid))
@@ -539,6 +549,7 @@ def _fill_all_pay_items(doc):
 	if not leaves:
 		return
 	cache = _task_cache(doc.project)
+	_move_empty_rows_to_their_tab(doc, cache)
 	in_progress = {row.task for row in doc.get("daily_progress") or [] if row.get("task")}
 	in_structure = {
 		row.task
@@ -553,6 +564,39 @@ def _fill_all_pay_items(doc):
 			doc.append("daily_progress", {"task": task})
 	_sort_by_boq(doc, "daily_progress", leaves)
 	_sort_by_boq(doc, "daily_structure_income", leaves)
+
+
+def _move_empty_rows_to_their_tab(doc, cache):
+	"""After a Work Type change in the task tree, a draft moves the rows of the pay items
+	concerned to their tab, as long as they hold nothing (no executed or planned qty, no remark) and
+	no machine in Work Evaluation reports on the task. Rows with figures stay where they are."""
+	if cint(doc.docstatus) != 0:
+		return
+	evaluated = {row.get("task") for row in doc.get("daily_machinery_evaluation") or [] if row.get("task")}
+
+	def empty(row):
+		return (
+			not flt(row.get("executed_qty"))
+			and not flt(row.get("planned_qty"))
+			and not (row.get("remarks") or "").strip()
+		)
+
+	keep = []
+	for row in doc.get("daily_progress") or []:
+		task = row.get("task")
+		if task and task in cache and task not in evaluated and empty(row) and _is_structure_task(task, cache):
+			continue
+		keep.append(row)
+	if len(keep) != len(doc.get("daily_progress") or []):
+		doc.set("daily_progress", keep)
+	keep = []
+	for row in doc.get("daily_structure_income") or []:
+		task = row.get("task")
+		if task and task in cache and empty(row) and not _is_structure_task(task, cache):
+			continue
+		keep.append(row)
+	if len(keep) != len(doc.get("daily_structure_income") or []):
+		doc.set("daily_structure_income", keep)
 
 
 def _sort_by_boq(doc, fieldname, ordered_tasks):
@@ -2558,6 +2602,19 @@ def dr_summary_blocks(doc):
 		name: values.subject
 		for name, values in _task_values([row.get("task") for row in own + sub], ["subject"]).items()
 	}
+	operators = {}
+	plates = list({row.get("plate_no") for row in own if row.get("plate_no")})
+	if plates and frappe.db.exists("DocType", "Equipment Master") and frappe.get_meta(
+		"Equipment Master"
+	).has_field("operators_name"):
+		operators = dict(
+			frappe.get_all(
+				"Equipment Master",
+				filters={"name": ["in", plates]},
+				fields=["name", "operators_name"],
+				as_list=True,
+			)
+		)
 	blocks = {}
 	for row in own + sub:
 		plate = row.get("plate_no") or row.get("plate_number") or ""
@@ -2569,6 +2626,7 @@ def dr_summary_blocks(doc):
 			block = blocks[key] = frappe._dict(
 				machine=row.get("machinery") or "",
 				plate=plate_label,
+				operator=operators.get(row.get("plate_no")) or row.get("subcontractor") or "",
 				ownership=owner,
 				rows=[],
 				operating_hr=0.0,
@@ -2593,6 +2651,8 @@ def dr_summary_blocks(doc):
 					filter(None, [_(status), reason])
 				),
 				station=" - ".join(filter(None, [row.get("station_start"), row.get("station_end")])),
+				station_from=row.get("station_start") or "",
+				station_to=row.get("station_end") or "",
 				hours=flt(hours, 2),
 				qty=flt(qty, 2),
 				unit=row.get("unit") or "",
@@ -2616,6 +2676,230 @@ def dr_summary_blocks(doc):
 		block.remarks = "; ".join(dict.fromkeys(block.remarks))
 		out.append(block)
 	return out
+
+
+DR_EXPENSE_LINES = (
+	# Excel "DR Summery" › Income and Expense For Main Contractor: label, Detail Expense groups.
+	("Man Power Expense", ("1",)),
+	("Equipment Expense", ("2",)),
+	("Fuel Expense", ("3",)),
+	("Material Cost", ("4", "5")),
+	("Spare Part", ("6",)),
+	("Consultancy Service", ("7",)),
+	("Senior Staff's Service", ("8",)),
+	("Miscellaneous Expense", ("9",)),
+	("Sub contractors Expense", ("10",)),
+	("Overhead expense", ("11",)),
+)
+
+
+def _expense_by_group(doc):
+	"""Detail Expense this-period amounts summed per s_no prefix ("1", "1.2", …)."""
+	totals = {}
+	for row in doc.get("detail_expense") or []:
+		if row.get("row_type") != "Detail" or not row.get("s_no"):
+			continue
+		parts = str(row.s_no).strip().split(".")
+		for depth in range(1, len(parts) + 1):
+			key = ".".join(parts[:depth])
+			totals[key] = flt(totals.get(key, 0) + flt(row.get("current_amount")), 2)
+	return totals
+
+
+def _is_indirect_manpower(row):
+	text = " ".join(str(row.get(f) or "") for f in ("description", "labor", "remarks")).lower()
+	return row.get("employee_type") == "Employee" or "indirect" in text
+
+
+def _task_cbds(tasks):
+	"""Task → its Cost Break Down (linked, else the latest one naming the task)."""
+	tasks = [task for task in set(tasks) if task]
+	if not tasks or not frappe.db.exists("DocType", "Cost Break Down"):
+		return {}
+	out = {
+		row.name: row.cost_break_down
+		for row in frappe.get_all(
+			"Task", filters={"name": ["in", tasks]}, fields=["name", "cost_break_down"]
+		)
+		if row.cost_break_down
+	}
+	for row in frappe.get_all(
+		"Cost Break Down",
+		filters={"task": ["in", [t for t in tasks if t not in out]], "docstatus": ["<", 2]},
+		fields=["name", "task"],
+		order_by="modified asc",
+	):
+		out[row.task] = row.name
+	return out
+
+
+def _dr_crew_rows(doc):
+	"""Excel "DR Summery" crew table (material and manpower utilization) from Structure Income.
+
+	Consumed material = Material Qty, manpower hours = Manpower Qty. The standards come from the
+	task's Cost Break Down: material qty per unit of that material, and the crew's hourly output
+	÷ its head count as output per man-hour."""
+	rows = [
+		row
+		for row in list(doc.get("daily_structure_income") or []) + list(doc.get("daily_structure_income_sub") or [])
+		if flt(row.get("executed_qty")) or flt(row.get("material_qty")) or flt(row.get("manpower_qty"))
+	]
+	if not rows:
+		return []
+	cbds = _task_cbds([row.get("task") for row in rows])
+	cbd_docs = {name: frappe.get_doc("Cost Break Down", name) for name in set(cbds.values())}
+	uoms = dict(
+		frappe.get_all(
+			"Material",
+			filters={"name": ["in", [row.material for row in rows if row.get("material")] or [""]]},
+			fields=["name", "uom"],
+			as_list=True,
+		)
+	)
+	out = []
+	for index, row in enumerate(rows, 1):
+		cbd = cbd_docs.get(cbds.get(row.get("task")))
+		executed = flt(row.get("executed_qty"))
+		consumed = flt(row.get("material_qty"))
+		hours = flt(row.get("manpower_qty"))
+		standard_material = None
+		output_per_mh = None
+		if cbd:
+			line = next(
+				(m for m in cbd.get("materials") or [] if row.get("material") and m.get("item") == row.material),
+				None,
+			)
+			if line:
+				standard_material = flt(line.get("qty"), 4)
+			heads = sum(flt(m.get("no")) for m in cbd.get("manpowers") or [])
+			if heads and flt(cbd.get("hourly_output_mp")):
+				output_per_mh = flt(flt(cbd.hourly_output_mp) / heads, 4)
+		actual_per_unit = flt(consumed / executed, 4) if executed and consumed else None
+		material_eff = (
+			flt(standard_material / actual_per_unit * 100, 2) if standard_material and actual_per_unit else None
+		)
+		expected = flt(hours * output_per_mh, 2) if hours and output_per_mh else None
+		out.append(
+			frappe._dict(
+				no=index,
+				activity=row.get("activity") or row.get("task") or "",
+				unit=row.get("uom") or "",
+				location=row.get("remarks") or "",
+				executed_qty=executed,
+				material=row.get("material") or "",
+				material_unit=uoms.get(row.get("material")) or "",
+				consumed_qty=consumed,
+				actual_per_unit=actual_per_unit,
+				standard_per_unit=standard_material,
+				material_efficiency=material_eff,
+				material_remark=(
+					""
+					if material_eff is None
+					else _("Saving")
+					if material_eff > 100
+					else _("On standard")
+					if material_eff == 100
+					else _("Over consumption")
+				),
+				manpower=row.get("manpower") or "",
+				manpower_hours=hours,
+				output_per_mh=output_per_mh,
+				expected_qty=expected,
+				manpower_efficiency=flt(executed / expected * 100, 2) if expected else None,
+			)
+		)
+	return out
+
+
+def dr_summary_report(doc):
+	"""Everything on the Excel "DR Summery" sheet, for the DR Summary tab and its print:
+	machine blocks, crew material / manpower utilization, the structure activities summary,
+	the day's income and expense for the main contractor and the manpower cost from the Daily
+	Cost Reports (permanent employees = indirect manpower)."""
+	doc = frappe.get_doc(doc) if isinstance(doc, dict) else doc
+	expense = _expense_by_group(doc)
+	summary_total = next(
+		(row for row in _child_rows(doc, INCOME_SUMMARY_TABLE) if row.get("section") == "Total"),
+		frappe._dict(),
+	)
+	income = flt(summary_total.get("current_income_amount"), 2)
+	expense_lines = [frappe._dict(label=_(label), amount=flt(sum(expense.get(g, 0) for g in groups), 2)) for label, groups in DR_EXPENSE_LINES]
+	total_expense = flt(sum(line.amount for line in expense_lines), 2)
+	profit = flt(income - total_expense, 2)
+
+	manpower = {"direct": [], "indirect": []}
+	for row in doc.get("daily_manpower") or []:
+		manpower["indirect" if _is_indirect_manpower(row) else "direct"].append(
+			frappe._dict(
+				position=row.get("description") or row.get("labor") or "",
+				employee_type=row.get("employee_type") or "",
+				quantity=flt(row.get("quantity")),
+				daily_salary=flt(row.get("daily_salary")),
+				previous=flt(row.get("previous_expense")),
+				this_period=flt(row.get("this_period_expense")),
+				to_date=flt(row.get("to_date_expense")),
+				source=row.get("source_document") or "",
+			)
+		)
+
+	def totals(rows):
+		return frappe._dict(
+			quantity=flt(sum(r.quantity for r in rows), 2),
+			previous=flt(sum(r.previous for r in rows), 2),
+			this_period=flt(sum(r.this_period for r in rows), 2),
+			to_date=flt(sum(r.to_date for r in rows), 2),
+		)
+
+	return frappe._dict(
+		blocks=dr_summary_blocks(doc),
+		crew=_dr_crew_rows(doc),
+		structures=[
+			frappe._dict(
+				activity=row.get("pipe_type") or "",
+				unit=row.get("unit") or "",
+				design=flt(row.get("total_qty")),
+				previous=flt(row.get("previous_qty")),
+				this_day=flt(row.get("this_period_qty")),
+				to_date=flt(row.get("to_date_qty")),
+				remaining=flt(row.get("remaining_qty")),
+			)
+			for row in doc.get("pipe_summary") or []
+		],
+		income=income,
+		expense_lines=expense_lines,
+		manpower_direct=flt(expense.get("1.1"), 2),
+		manpower_indirect=flt(expense.get("1.2"), 2),
+		total_expense=total_expense,
+		profit=profit,
+		profit_pct=_pct(profit, income) if income else None,
+		indirect_manpower=manpower["indirect"],
+		indirect_totals=totals(manpower["indirect"]),
+		direct_manpower=manpower["direct"],
+		direct_totals=totals(manpower["direct"]),
+	)
+
+
+DR_SUMMARY_TEMPLATE = "construction_management/templates/dr_summary.html"
+
+
+def render_dr_summary(doc, for_print=False):
+	doc = frappe.get_doc(doc) if isinstance(doc, dict) else doc
+	return frappe.render_template(
+		DR_SUMMARY_TEMPLATE, {"doc": doc, "report": dr_summary_report(doc), "for_print": for_print}
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_dr_summary_html(doc):
+	"""The DR Summary tab: the Excel sheet rendered from the form's current values."""
+	values = frappe.parse_json(doc) if isinstance(doc, str) else doc
+	values = frappe._dict(values or {})
+	if values.get("name") and not values.get("__islocal"):
+		frappe.get_doc("Daily Monitoring", values.name).check_permission("read")
+	elif not frappe.has_permission("Daily Monitoring", "create"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	values.doctype = "Daily Monitoring"
+	return render_dr_summary(frappe.get_doc(values))
 
 
 def _dr_fuel(row):
@@ -2728,20 +3012,27 @@ def _daily_cost_rows(project=None, report_date=None):
 	if not project or not report_date:
 		return {"manpower": [], "material": []}
 
+	# Absent employees are not counted, half days count 0.5 (fields from the Daily Cost Report app).
+	item_meta = frappe.get_meta("Daily Cost Report Items")
+	presence = "1"
+	if item_meta.has_field("is_absent"):
+		half = "WHEN COALESCE(dcri.half_day, 0) = 1 THEN 0.5 " if item_meta.has_field("half_day") else ""
+		presence = f"CASE WHEN COALESCE(dcri.is_absent, 0) = 1 THEN 0 {half}ELSE 1 END"
 	manpower_rows = frappe.db.sql(
-		"""
+		f"""
 		SELECT
 			GROUP_CONCAT(DISTINCT source_document ORDER BY source_document SEPARATOR ', ') AS source_document,
 			employee_type,
 			labor,
 			SUM(cost) AS cost,
-			COUNT(*) AS quantity,
+			SUM(presence) AS quantity,
 			AVG(daily_salary) AS daily_salary
 		FROM (
 			SELECT
 				dcr.name AS source_document,
 				dcr.employee_type,
 				COALESCE(NULLIF(TRIM(dcri.title), ''), NULLIF(TRIM(dcri.position), ''), dcr.employee_type) AS labor,
+				{presence} AS presence,
 				COALESCE(dcri.total_cost, 0) AS cost,
 				COALESCE(NULLIF(dcri.daily_wage, 0), NULLIF(dcri.daily_salary_rate, 0), NULLIF(dcri.wage, 0), 0) AS daily_salary
 			FROM `tabDaily Cost Report` dcr

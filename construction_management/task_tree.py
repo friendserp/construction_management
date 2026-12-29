@@ -310,11 +310,15 @@ def get_boq_tree_nodes(
 		):
 			cbd_by_task[row.task] = row
 
+	tabs = _report_tabs(names, {row.project for row in detail_rows if row.project})
+
 	for node in nodes:
 		name = node.get("value")
 		detail = details.get(name) or frappe._dict()
 
 		node["is_group"] = int(detail.get("is_group") or 0)
+		# Work Type (Normal / Structure): Structure rows are tinted in the tree.
+		node["report_type"] = tabs.get(name, ("", None))[0]
 		node["pay_item_no"] = detail.get("custom_pay_item_no") or ""
 		node["unit_rate"] = flt(detail.get("custom_unit_rate"))
 		qty = detail.get("custom_contract_qty")
@@ -342,6 +346,19 @@ def get_boq_tree_nodes(
 			)
 
 	return nodes
+
+
+def _report_tabs(names, projects):
+	"""Per task: (Work Type, the task it is read from)."""
+	from construction_management import report_type
+
+	if not names or not projects:
+		return {}
+	fields = ["name", "subject", "parent_task"] + ([report_type.FIELD] if report_type.has_field() else [])
+	cache = {
+		row.name: row for row in frappe.get_all("Task", filters={"project": ["in", list(projects)]}, fields=fields)
+	}
+	return {name: report_type.report_type(name, cache)[:2] for name in names}
 
 
 @frappe.whitelist(methods=["POST"])

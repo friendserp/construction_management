@@ -90,6 +90,7 @@ doctype_tree_js = {
 jinja = {
 	"methods": [
 		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.dr_summary_blocks",
+		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.dr_summary_report",
 	],
 }
 # jinja = {
@@ -154,7 +155,13 @@ after_migrate = [
 
 doc_events = {
 	"Task": {
-		"before_insert": "construction_management.task_hooks.copy_fields_from_template"
+		"before_insert": [
+			"construction_management.task_hooks.copy_fields_from_template",
+			# Work Type (Normal / Structure): a new task takes its parent group's, and a group
+			# passes a change on to every task under it.
+			"construction_management.report_type.inherit_from_parent",
+		],
+		"on_update": "construction_management.report_type.cascade_on_change",
 	},
 	"Timesheet": {
 		"on_submit": "construction_management.task_hooks.update_task_todate_values",

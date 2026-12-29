@@ -1,0 +1,213 @@
+{#- Excel "DR Summery" sheet of the daily report: daily work efficiency and material utilization.
+    Used by the Daily Monitoring DR Summary tab (get_dr_summary_html) and the "Daily Report Summary"
+    print format. Needs `doc` and `report` = dr_summary_report(doc). -#}
+{%- macro n(value, digits=2) -%}{% if value is number %}{{ ("{:,.%df}" % digits).format(value) }}{% endif %}{%- endmacro -%}
+{%- macro nz(value) -%}{% if value is number and value %}{{ "{:,.2f}".format(value) }}{% endif %}{%- endmacro -%}
+{%- macro p(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}%{% endif %}{%- endmacro -%}
+<style>
+	.drs { font-family: 'Times New Roman', Times, serif; color: #000; background: #fff; font-size: 10px; }
+	.drs table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+	.drs th { border: 1px solid #000; padding: 2px 3px; font-weight: bold; text-align: center; vertical-align: middle; background: #d9e1f2; }
+	.drs td { border: 1px solid #000; padding: 2px 3px; vertical-align: top; }
+	.drs .r { text-align: right; white-space: nowrap; }
+	.drs .c { text-align: center; }
+	.drs .b { font-weight: bold; }
+	.drs .tot td { background: #f2f2f2; }
+	.drs .grand td { background: #e2efda; font-weight: bold; }
+	.drs .sec td { background: #fff2cc; font-weight: bold; }
+	.drs .title { text-align: center; font-weight: bold; font-size: 13px; text-decoration: underline; margin: 6px 0; }
+	.drs .subtitle { font-weight: bold; font-size: 11px; margin: 10px 0 3px; }
+	.drs .info td { border: none; padding: 1px 2px; font-size: 11px; }
+	.drs .machine { font-weight: bold; }
+	.drs .bottom { display: flex; gap: 10px; align-items: flex-start; }
+	.drs .bottom > div { flex: 1; }
+	.drs .draft { text-align: center; font-weight: bold; color: #b00; }
+	.drs .muted { color: #666; text-align: center; }
+</style>
+<div class="drs">
+	<table class="info">
+		<tr><td style="width:13%">{{ _("PROJECT NAME") }} :</td><td class="b">{{ doc.project_name or doc.project or "" }}</td>
+			<td style="width:9%">{{ _("Date") }} :</td><td style="width:20%" class="b">{{ frappe.utils.formatdate(doc.report_date) if doc.report_date else "" }} {{ doc.day_of_week or "" }}</td></tr>
+		<tr><td>{{ _("LOCATION") }} :</td><td class="b">{{ doc.location or "" }}</td>
+			<td>{{ _("Report No") }} :</td><td class="b">{{ doc.name if doc.name and not doc.get("__islocal") else "" }}</td></tr>
+		<tr><td>{{ _("CLIENT") }} :</td><td class="b">{{ doc.client or "" }}</td>
+			<td>{{ _("Weather") }} :</td><td>{{ doc.weather or "" }}</td></tr>
+		<tr><td>{{ _("CONSULTANT") }} :</td><td class="b">{{ doc.consultant or "" }}</td>
+			<td>{{ _("Shift") }} :</td><td>{{ doc.shift or "" }}</td></tr>
+	</table>
+	<div class="title">{{ _("DAILY WORK EFFICIENCY AND MATERIAL UTILIZATION") }}</div>
+	{% if for_print and doc.docstatus == 0 %}<div class="draft">{{ _("DRAFT") }}</div>{% endif %}
+
+	<table>
+		<thead>
+			<tr>
+				<th rowspan="2" style="width:3%">{{ _("Sr.No") }}</th>
+				<th rowspan="2" style="width:10%">{{ _("Machinery Description") }}</th>
+				<th rowspan="2" style="width:7%">{{ _("Operator / Owner Name") }}</th>
+				<th rowspan="2" style="width:4%">{{ _("Rental / Own") }}</th>
+				<th rowspan="2" style="width:13%">{{ _("Work Description") }}</th>
+				<th colspan="2">{{ _("Station") }}</th>
+				<th rowspan="2">{{ _("Working Hour [Hr]") }}</th>
+				<th rowspan="2">{{ _("Executed Qty") }}</th>
+				<th rowspan="2">{{ _("Actual Output [Unit/Hr]") }}</th>
+				<th rowspan="2">{{ _("Expected Output [Unit/Hr]") }}</th>
+				<th rowspan="2">{{ _("Work Efficiency") }}</th>
+				<th rowspan="2">{{ _("Fuel Taken [Lit]") }}</th>
+				<th rowspan="2">{{ _("Engine Reading Difference") }}</th>
+				<th rowspan="2">{{ _("Hourly Fuel Consumption [Lit/Hr]") }}</th>
+				<th rowspan="2">{{ _("Standard Fuel Consumption [Lit/Hr]") }}</th>
+				<th rowspan="2">{{ _("Fuel Efficiency") }}</th>
+				<th rowspan="2" style="width:7%">{{ _("Remark") }}</th>
+			</tr>
+			<tr><th>{{ _("From") }}</th><th>{{ _("To") }}</th></tr>
+		</thead>
+		<tbody>
+		{%- for block in report.blocks %}
+			{%- set block_no = loop.index -%}
+			{%- set span = block.rows|length -%}
+			{%- set fuel = block.fuel or {} -%}
+			{%- for row in block.rows %}
+			<tr>
+				{%- if loop.first %}
+				<td rowspan="{{ span + 4 }}" class="c">{{ block_no }}</td>
+				<td rowspan="{{ span + 4 }}"><span class="machine">{{ block.machine }}</span><br>{{ block.plate }}</td>
+				<td rowspan="{{ span + 4 }}">{% if block.operator %}[{{ block.operator }}]{% endif %}</td>
+				<td rowspan="{{ span + 4 }}" class="c">{{ block.ownership }}</td>
+				{%- endif %}
+				<td>{{ row.work }}</td>
+				<td class="c">{{ row.station_from }}</td><td class="c">{{ row.station_to }}</td>
+				<td class="r">{{ n(row.hours) }}</td>
+				<td class="r">{{ nz(row.qty) }}{% if row.qty and row.unit %} {{ row.unit }}{% endif %}</td>
+				<td class="r">{{ nz(row.actual_output) }}</td>
+				<td class="r">{{ nz(row.expected_output) }}</td>
+				<td class="r">{{ p(row.efficiency) }}</td>
+				{%- if loop.first %}
+				<td rowspan="{{ span }}" class="r">{{ n(fuel.taken) }}</td>
+				<td rowspan="{{ span }}" class="r">{{ n(fuel.reading_diff) }}</td>
+				<td rowspan="{{ span }}" class="r">{{ n(fuel.consumption) }}</td>
+				<td rowspan="{{ span }}" class="r">{{ n(fuel.standard) }}</td>
+				<td rowspan="{{ span }}" class="r">{{ p(fuel.efficiency) }}</td>
+				<td rowspan="{{ span + 4 }}">{{ block.remarks }}</td>
+				{%- endif %}
+			</tr>
+			{%- endfor %}
+			<tr class="tot"><td colspan="3" class="b">{{ _("Total Operation Hr") }}</td><td class="r b">{{ n(block.operating_hr) }}</td>
+				<td colspan="3" class="b">{{ _("Average Efficiency [%]") }}</td><td class="r b">{{ p(block.average_efficiency) }}</td><td colspan="5"></td></tr>
+			<tr class="tot"><td colspan="3">{{ _("Total Idle Hr") }}</td><td class="r">{{ n(block.idle_hr) }}</td><td colspan="9"></td></tr>
+			<tr class="tot"><td colspan="3">{{ _("Total Down Hr") }}</td><td class="r">{{ n(block.down_hr) }}</td><td colspan="9"></td></tr>
+			<tr class="tot"><td colspan="3">{{ _("Total Mobilization Hr") }}</td><td class="r">{{ n(block.mobilization_hr) }}</td><td colspan="9"></td></tr>
+		{%- else %}
+			<tr><td colspan="18" class="muted">{{ _("No Work Evaluation rows in this report.") }}</td></tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+
+	<table>
+		<thead>
+			<tr>
+				<th rowspan="2" style="width:3%">{{ _("Sc.No") }}</th>
+				<th rowspan="2" style="width:8%">{{ _("Crew") }}</th>
+				<th rowspan="2" style="width:16%">{{ _("Activity Type") }}</th>
+				<th rowspan="2">{{ _("Executed Qty [Per Unit]") }}</th>
+				<th colspan="7">{{ _("Material Utilization") }}</th>
+				<th colspan="4">{{ _("Manpower Utilization") }}</th>
+				<th rowspan="2" style="width:8%">{{ _("Location / Remark") }}</th>
+			</tr>
+			<tr>
+				<th>{{ _("Material Type") }}</th><th>{{ _("Unit") }}</th><th>{{ _("Consumed Qty") }}</th>
+				<th>{{ _("Actual Consumption Per Unit") }}</th><th>{{ _("Standard Consumption Per Unit") }}</th>
+				<th>{{ _("Efficiency [%]") }}</th><th>{{ _("Efficiency Remark") }}</th>
+				<th>{{ _("Manpower Hour") }}</th><th>{{ _("Standard Output per MH") }}</th>
+				<th>{{ _("Expected Quantity") }}</th><th>{{ _("Efficiency") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+		{%- for row in report.crew %}
+			<tr>
+				<td class="c">{{ row.no }}</td><td>{{ row.manpower }}</td><td>{{ row.activity }}</td>
+				<td class="r">{{ nz(row.executed_qty) }}{% if row.executed_qty and row.unit %} {{ row.unit }}{% endif %}</td>
+				<td>{{ row.material }}</td><td class="c">{{ row.material_unit }}</td>
+				<td class="r">{{ nz(row.consumed_qty) }}</td><td class="r">{{ n(row.actual_per_unit, 4) }}</td>
+				<td class="r">{{ n(row.standard_per_unit, 4) }}</td><td class="r">{{ p(row.material_efficiency) }}</td>
+				<td>{{ row.material_remark }}</td>
+				<td class="r">{{ nz(row.manpower_hours) }}</td><td class="r">{{ n(row.output_per_mh, 4) }}</td>
+				<td class="r">{{ n(row.expected_qty) }}</td><td class="r">{{ p(row.manpower_efficiency) }}</td>
+				<td>{{ row.location }}</td>
+			</tr>
+		{%- else %}
+			<tr><td colspan="16" class="muted">{{ _("No structure work with executed, material or manpower quantities.") }}</td></tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+
+	<div class="bottom">
+		<div>
+			<div class="subtitle">{{ _("SUMMARIZED Structure Activities REPORT") }}</div>
+			<table>
+				<thead><tr><th>{{ _("Activity") }}</th><th>{{ _("Design Quantity") }}</th><th>{{ _("Previous Day") }}</th>
+					<th>{{ _("This Day") }}</th><th>{{ _("To Date") }}</th><th>{{ _("Remaining Demand") }}</th></tr></thead>
+				<tbody>
+				{%- for row in report.structures %}
+					<tr><td>{{ row.activity }}</td><td class="r">{{ n(row.design) }}</td><td class="r">{{ n(row.previous) }}</td>
+						<td class="r">{{ n(row.this_day) }}</td><td class="r">{{ n(row.to_date) }}</td><td class="r">{{ n(row.remaining) }}</td></tr>
+				{%- else %}
+					<tr><td colspan="6" class="muted">{{ _("No pipe / structure production in this report.") }}</td></tr>
+				{%- endfor %}
+				</tbody>
+			</table>
+		</div>
+		<div>
+			<div class="subtitle">{{ _("Income and Expense For Main Contractor") }}</div>
+			{%- set lines = report.expense_lines -%}
+			<table>
+				<tbody>
+					<tr class="grand"><td>{{ _("This Day Income") }}</td><td class="r">{{ n(report.income) }}</td>
+						<td>{{ lines[5].label }}</td><td class="r">{{ n(lines[5].amount) }}</td></tr>
+					<tr><td>{{ lines[0].label }}</td><td class="r">{{ n(lines[0].amount) }}</td>
+						<td>{{ lines[6].label }}</td><td class="r">{{ n(lines[6].amount) }}</td></tr>
+					<tr><td style="padding-left:14px">{{ _("Direct Manpower") }}</td><td class="r">{{ n(report.manpower_direct) }}</td>
+						<td>{{ lines[7].label }}</td><td class="r">{{ n(lines[7].amount) }}</td></tr>
+					<tr><td style="padding-left:14px">{{ _("Indirect Manpower") }}</td><td class="r">{{ n(report.manpower_indirect) }}</td>
+						<td>{{ lines[8].label }}</td><td class="r">{{ n(lines[8].amount) }}</td></tr>
+					<tr><td>{{ lines[1].label }}</td><td class="r">{{ n(lines[1].amount) }}</td>
+						<td>{{ lines[9].label }}</td><td class="r">{{ n(lines[9].amount) }}</td></tr>
+					<tr><td>{{ lines[2].label }}</td><td class="r">{{ n(lines[2].amount) }}</td>
+						<td class="b">{{ _("Total Expense") }}</td><td class="r b">{{ n(report.total_expense) }}</td></tr>
+					<tr><td>{{ lines[3].label }}</td><td class="r">{{ n(lines[3].amount) }}</td>
+						<td class="b">{{ _("Total Profit") }}</td><td class="r b">{{ n(report.profit) }}</td></tr>
+					<tr><td>{{ lines[4].label }}</td><td class="r">{{ n(lines[4].amount) }}</td>
+						<td class="b">{{ _("Profit (%)") }}</td><td class="r b">{{ p(report.profit_pct) }}</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<div class="subtitle">{{ _("Manpower Cost (Daily Cost Report)") }}</div>
+	<table>
+		<thead><tr><th style="width:4%">{{ _("No") }}</th><th style="width:30%">{{ _("Description") }}</th><th>{{ _("Quantity") }}</th>
+			<th>{{ _("Daily Salary") }}</th><th>{{ _("Previous Expense") }}</th><th>{{ _("This Day Expense") }}</th>
+			<th>{{ _("To Date Expense") }}</th></tr></thead>
+		<tbody>
+		{%- for section in [
+			("1", _("Indirect Manpower (Permanent Employees)"), report.indirect_manpower, report.indirect_totals),
+			("2", _("Direct Manpower (Daily Labour)"), report.direct_manpower, report.direct_totals),
+		] %}
+			<tr class="sec"><td class="c">{{ section[0] }}</td><td>{{ section[1] }}</td><td class="r">{{ n(section[3].quantity) }}</td><td></td>
+				<td class="r">{{ n(section[3].previous) }}</td><td class="r">{{ n(section[3].this_period) }}</td>
+				<td class="r">{{ n(section[3].to_date) }}</td></tr>
+			{%- for row in section[2] %}
+			<tr><td class="c">{{ section[0] }}.{{ loop.index }}</td><td>{{ row.position }}</td><td class="r">{{ n(row.quantity) }}</td>
+				<td class="r">{{ nz(row.daily_salary) }}</td><td class="r">{{ n(row.previous) }}</td>
+				<td class="r">{{ n(row.this_period) }}</td><td class="r">{{ n(row.to_date) }}</td></tr>
+			{%- else %}
+			<tr><td></td><td colspan="6" class="muted">{{ _("No submitted Daily Cost Report for this date.") }}</td></tr>
+			{%- endfor %}
+		{%- endfor %}
+			<tr class="grand"><td></td><td>{{ _("TOTAL MANPOWER EXPENSE") }}</td>
+				<td class="r">{{ n(report.indirect_totals.quantity + report.direct_totals.quantity) }}</td><td></td>
+				<td class="r">{{ n(report.indirect_totals.previous + report.direct_totals.previous) }}</td>
+				<td class="r">{{ n(report.indirect_totals.this_period + report.direct_totals.this_period) }}</td>
+				<td class="r">{{ n(report.indirect_totals.to_date + report.direct_totals.to_date) }}</td></tr>
+		</tbody>
+	</table>
+</div>

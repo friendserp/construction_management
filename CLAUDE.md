@@ -203,7 +203,7 @@ One submittable report per `project` + `report_date`, optionally linked to the f
 
 - the report date must be inside `reporting_from..reporting_to` and inside the linked Weekly Plan window
 - every Task link in every child table must belong to `project`
-- `daily_structure_income` tasks must sit under a top-level group whose subject contains "structure"
+- `daily_structure_income` tasks must be structure items. **Work Type** (Task `custom_report_type`: Normal / Structure, default Normal, fixture) is on every task: Structure items go to Structure Income, Normal ones to Physical Progress. Changing it on a group changes every task under it (`report_type.set_report_type` from the tree, `cascade_on_change` on save) and a new task takes its parent's (`inherit_from_parent`, before_insert). Patch `set_task_work_type` filled existing tasks from the old rule (top-level group subject contains "structure"); the patch syncs fixtures first because patches run before them. The task tree tints Structure rows light amber and has a "Work Type" row action; draft reports move empty rows to their tab on save (`_move_empty_rows_to_their_tab`)
 - submitting requires at least one `daily_progress` row
 
 **Work Evaluation is the main input.** On every validate, `_calculate_source_rows` builds from it:
@@ -237,8 +237,9 @@ Daily Cost Report (HR) ──► Manpower;  Stock Entry (Material Issue) ──�
 
 **Derived tabs** (read-only, rebuilt on every validate by `_run_calculations`): Detail Revenue, Detail Expense, Income Expense Summary, Plan vs Accomplishment, Totals, DR Summary.
 
-- **DR Summary** = the day's totals plus the Excel "DR Summery" per-machine table (`dr_summary_blocks`, mirrored in JS): one block per plate from Work Evaluation + Sub Work Evaluation with each work row (hours, qty, actual / expected output, efficiency), the machine's fuel (taken, reading difference, consumption, standard, fuel efficiency = actual ÷ expected litres) and its Operation / Idle / Down / Mobilization totals and average efficiency.
-- **Print format "Daily Report Summary"** (`construction_management/print_format/daily_report_summary/`, KLC style like the IPC prints) calls `dr_summary_blocks` (registered under `jinja.methods` in `hooks.py`). Daily Monitoring has a `company` (from the project) for the letter head, which fails without one.
+- **DR Summary** = the Excel "DR Summery" sheet, built **on the server only**: `dr_summary_report(doc)` (machine blocks from `dr_summary_blocks` with operator from `Equipment Master.operators_name`; crew material / manpower utilization from Structure Income rows with standards from the task's CBD: material qty per unit, `hourly_output_mp ÷ Σ no` per man-hour; structure activities = `pipe_summary`; income and expense for the main contractor from Detail Expense groups, manpower split Direct 1.1 / Indirect 1.2; the manpower cost table, where permanent employees (`employee_type = Employee`, from the Daily Cost Report) are indirect) rendered by the template `construction_management/templates/dr_summary.html`. The tab calls `get_dr_summary_html` with the form's current values (debounced) and has a Print button (submitted: the print format; draft: prints the tab, as the site forbids draft prints). The old `dr_*` total fields are hidden but still computed.
+- **Print format "Daily Report Summary"** (`construction_management/print_format/daily_report_summary/`, A4 landscape) includes the same template and adds the letter head and signatures (`dr_summary_report` is under `jinja.methods` in `hooks.py`). Daily Monitoring has a `company` (from the project) for the letter head, which fails without one.
+- Daily Cost Report fetch: absent employees count 0 and half days 0.5 in the manpower quantity.
 
 - "Previous" / "to-date" values come from `_previous_values()`: a SQL sum over **submitted** Daily Monitoring docs of the same project with an earlier `report_date`, keyed by task / plate_no / labor / material / description. Ordering by `report_date` matters. Backdating a report changes later ones only when they are re-saved.
 - Seeding:
@@ -294,7 +295,7 @@ Do not confuse **Weekly Action Plan** with the planning-chain Weekly Plan.
 
 - **Indent with tabs** in Python and JS. Wrap user-facing strings in `_()` / `__()`.
 - Doctype changes: edit through the Desk (developer mode) or edit the JSON and then `bench migrate`. Keep `field_order` consistent. Child-table doctypes are named exactly as used in code; note the odd names `Holidayss`, `Weeekly Material Cashflow`, `Operational no working Days`.
-- Heavy UIs are hand-built HTML tables in `HTML` fields, rendered from server payloads. Big JS files are wrapped in an IIFE with a `NS` constant. Keep new code inside that pattern.
+- Heavy UIs are hand-built HTML tables in `HTML` fields, rendered from server payloads. Daily Monitoring's tables share one stylesheet (`DM_TABLE_CSS`, classes `dm-card` / `dm-table` / `dm-section` …, desk CSS variables for dark mode): add classes there, not inline styles. Big JS files are wrapped in an IIFE with a `NS` constant. Keep new code inside that pattern.
 - **Equipment is shown by plate number.** `plate_no` fields store the `Equipment Master` record name (e.g. `HMBD-0001`), but the UI shows its `plate_number` (the doctype's title field): grids do this through the link title, the HTML tables through `plate_label` / `PLATE_FIELD` (Daily Monitoring) and `wp_plate_label` (Weekly Plan), and server labels through `weekly_progress.plate_numbers`. Fall back to the record name when the plate is empty.
 - Client payloads arrive as JSON strings. Parse them with `frappe.parse_json` or the local `_json_arg`. Always use `flt`/`cint`.
 - Distribution month keys are `"YYYY-MM"`. The yearly working-day rows use string fieldnames `"1"`…`"12"`. The Operational Plan uses `jan`…`dec`.

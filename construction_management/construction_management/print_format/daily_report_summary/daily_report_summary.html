@@ -1,10 +1,8 @@
-{#- Excel "DR Summery": daily work efficiency and fuel utilization per machine, with the day's
-    totals (income, expense, profit, utilization) on top. Rows come from dr_summary_blocks(doc),
-    the same function as the DR Summary tab. KLC print style, like the IPC prints. -#}
-{%- macro n(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}{% endif %}{%- endmacro -%}
-{%- macro p(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}%{% endif %}{%- endmacro -%}
-{%- macro d(value) -%}{{ frappe.utils.formatdate(value) if value else "" }}{%- endmacro -%}
-{%- set blocks = dr_summary_blocks(doc) -%}
+{#- Excel "DR Summery" sheet (daily work efficiency and material utilization). The body is the
+    shared template construction_management/templates/dr_summary.html, the same one the DR Summary
+    tab shows; this format adds the letter head and the signatures (KLC print style). -#}
+{%- set report = dr_summary_report(doc) -%}
+{%- set for_print = True -%}
 
 {% if letter_head and not no_letterhead -%}
 {% if print_settings.repeat_header_footer %}
@@ -25,97 +23,15 @@
 {%- endmacro -%}
 
 <style>
-	.drs { margin: 0 auto; font-size: 9.5px; padding: 0 10px 30px; font-family: 'Times New Roman', Times, serif; color: #000; }
-	.drs table { width: 100%; border-collapse: collapse; }
-	.drs th { border: 1px solid #000; padding: 2px; font-weight: bold; text-align: center; background-color: #f0f0f0; }
-	.drs td { border: 1px solid #000; padding: 2px 3px; word-wrap: break-word; vertical-align: top; }
-	.drs .r { text-align: right; white-space: nowrap; }
-	.drs .tot td { background-color: #f7f7f7; }
-	.drs .heading { text-align: center; font-weight: bold; font-size: 12px; text-decoration: underline; margin: 8px 0 6px; }
-	.drs .info td { border: none; padding: 1px 2px; }
-	.drs .kpi td, .drs .kpi th { width: 12.5%; }
-	.drs .sign { display: flex; justify-content: space-between; text-align: center; padding-top: 26px; }
-	.drs .sign p { margin: 0 4px 0 0; }
-	.drs .draft { text-align: center; font-weight: bold; color: #b00; }
+	@page { size: A4 landscape; }
+	.drs-sign { display: flex; justify-content: space-between; text-align: center; padding: 26px 10px 0; font-family: 'Times New Roman', Times, serif; font-size: 10px; }
+	.drs-sign p { margin: 0 4px 0 0; }
 </style>
 
-<div class="drs">
-	<table class="info">
-		<tr><td style="width:14%">{{ _("PROJECT NAME") }} :</td><td><b>{{ doc.project_name or doc.project }}</b></td><td style="width:12%">{{ _("Date") }} :</td><td style="width:18%"><b>{{ d(doc.report_date) }}</b> {{ doc.day_of_week or "" }}</td></tr>
-		<tr><td>{{ _("LOCATION") }} :</td><td><b>{{ doc.location or "" }}</b></td><td>{{ _("Report No") }} :</td><td><b>{{ doc.name }}</b></td></tr>
-		<tr><td>{{ _("CLIENT") }} :</td><td><b>{{ doc.client or "" }}</b></td><td>{{ _("Weather") }} :</td><td>{{ doc.weather or "" }}</td></tr>
-		<tr><td>{{ _("CONSULTANT") }} :</td><td><b>{{ doc.consultant or "" }}</b></td><td>{{ _("Shift") }} :</td><td>{{ doc.shift or "" }}</td></tr>
-	</table>
-	<div class="heading">{{ _("DAILY WORK EFFICIENCY AND MATERIAL UTILIZATION") }}</div>
-	{% if doc.docstatus == 0 %}<div class="draft">{{ _("DRAFT") }}</div>{% endif %}
+{% include "construction_management/templates/dr_summary.html" %}
 
-	<table class="kpi">
-		<tr>
-			<th>{{ _("Operating Hours") }}</th><th>{{ _("Average Machine Efficiency") }}</th>
-			<th>{{ _("Material Utilization") }}</th><th>{{ _("Manpower Utilization") }}</th>
-			<th>{{ _("Total Income") }}</th><th>{{ _("Total Expense") }}</th>
-			<th>{{ _("Total Profit") }}</th><th>{{ _("Profit %") }}</th>
-		</tr>
-		<tr>
-			<td class="r">{{ n(doc.dr_total_operating_hr) }}</td><td class="r">{{ p(doc.dr_average_efficiency_pct) }}</td>
-			<td class="r">{{ p(doc.dr_material_utilization_pct) }}</td><td class="r">{{ p(doc.dr_manpower_utilization_pct) }}</td>
-			<td class="r">{{ n(doc.dr_total_income) }}</td><td class="r">{{ n(doc.dr_total_expense) }}</td>
-			<td class="r">{{ n(doc.dr_total_profit) }}</td><td class="r">{{ p(doc.dr_profit_pct) }}</td>
-		</tr>
-	</table>
-	<br>
-	<table>
-		<thead>
-			<tr>
-				<th style="width:3%">{{ _("Sr.No") }}</th><th style="width:11%">{{ _("Machinery Description") }}</th>
-				<th style="width:5%">{{ _("Rental / Own") }}</th><th style="width:14%">{{ _("Work Description") }}</th>
-				<th style="width:7%">{{ _("Station") }}</th><th>{{ _("Working Hour [Hr]") }}</th>
-				<th>{{ _("Executed Qty") }}</th><th>{{ _("Actual Output [Unit/Hr]") }}</th>
-				<th>{{ _("Expected Output [Unit/Hr]") }}</th><th>{{ _("Work Efficiency") }}</th>
-				<th>{{ _("Fuel Taken [Lit]") }}</th><th>{{ _("Engine Reading Difference") }}</th>
-				<th>{{ _("Hourly Fuel Consumption") }}</th><th>{{ _("Standard Fuel Consumption") }}</th>
-				<th>{{ _("Fuel Efficiency") }}</th><th style="width:8%">{{ _("Remark") }}</th>
-			</tr>
-		</thead>
-		<tbody>
-		{%- for block in blocks %}
-			{%- set block_no = loop.index -%}
-			{%- set span = block.rows|length -%}
-			{%- for row in block.rows %}
-			<tr>
-				{%- if loop.first %}
-				<td rowspan="{{ span + 4 }}">{{ block_no }}</td>
-				<td rowspan="{{ span + 4 }}"><b>{{ block.machine }}</b><br>{{ block.plate }}</td>
-				<td rowspan="{{ span + 4 }}">{{ block.ownership }}</td>
-				{%- endif %}
-				<td>{{ row.work }}</td><td>{{ row.station }}</td>
-				<td class="r">{{ n(row.hours) }}</td><td class="r">{{ n(row.qty) }} {{ row.unit }}</td>
-				<td class="r">{{ n(row.actual_output) }}</td><td class="r">{{ n(row.expected_output) }}</td>
-				<td class="r">{{ p(row.efficiency) }}</td>
-				{%- if loop.first %}
-				<td class="r" rowspan="{{ span }}">{{ n(block.fuel.taken) }}</td>
-				<td class="r" rowspan="{{ span }}">{{ n(block.fuel.reading_diff) }}</td>
-				<td class="r" rowspan="{{ span }}">{{ n(block.fuel.consumption) }}</td>
-				<td class="r" rowspan="{{ span }}">{{ n(block.fuel.standard) }}</td>
-				<td class="r" rowspan="{{ span }}">{{ p(block.fuel.efficiency) }}</td>
-				<td rowspan="{{ span + 4 }}">{{ block.remarks }}</td>
-				{%- endif %}
-			</tr>
-			{%- endfor %}
-			<tr class="tot"><td colspan="2" class="r">{{ _("Total Operation Hr") }}</td><td class="r">{{ n(block.operating_hr) }}</td>
-				<td colspan="3" class="r">{{ _("Average Efficiency") }}</td><td class="r">{{ p(block.average_efficiency) }}</td><td colspan="5"></td></tr>
-			<tr class="tot"><td colspan="2" class="r">{{ _("Total Idle Hr") }}</td><td class="r">{{ n(block.idle_hr) }}</td><td colspan="9"></td></tr>
-			<tr class="tot"><td colspan="2" class="r">{{ _("Total Down Hr") }}</td><td class="r">{{ n(block.down_hr) }}</td><td colspan="9"></td></tr>
-			<tr class="tot"><td colspan="2" class="r">{{ _("Total Mobilization Hr") }}</td><td class="r">{{ n(block.mobilization_hr) }}</td><td colspan="9"></td></tr>
-		{%- else %}
-			<tr><td colspan="16" style="text-align:center">{{ _("No Work Evaluation rows in this report.") }}</td></tr>
-		{%- endfor %}
-		</tbody>
-	</table>
-
-	<div class="sign">
-		{{ signer(_("Prepared By"), doc.prepared_by) }}
-		{{ signer(_("Checked By"), doc.checked_by) }}
-		{{ signer(_("Approved By"), doc.approved_by) }}
-	</div>
+<div class="drs-sign">
+	{{ signer(_("Prepared By"), doc.prepared_by) }}
+	{{ signer(_("Checked By"), doc.checked_by) }}
+	{{ signer(_("Approved By"), doc.approved_by) }}
 </div>
