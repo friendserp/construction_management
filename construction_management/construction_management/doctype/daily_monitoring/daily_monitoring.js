@@ -7,6 +7,7 @@ const NS =
 
 const taskOptionCache = {};
 const taskGroupCache = {};
+const billCache = {};
 const SUB_INCOME_SOURCE = "sub_work_evaluation";
 
 // Equipment is stored as the Equipment Master record (e.g. HMBD-0001) but always shown by
@@ -90,6 +91,32 @@ function task_item_no(frm, task) {
 	const option = task_option(frm, task);
 	return (option && option.pay_item_no) || "";
 }
+
+// Bill of a pay item = the top-level group of the task tree, as on the IPC (mirrors _task_bills):
+// its pay item no., else its subject. Null until the task options are loaded.
+function task_bill(frm, task) {
+	const option = task_option(frm, task);
+	const root = option && (option.path || [])[0];
+	if (!root) return null;
+	const title = String(root.subject || root.name || "").trim();
+	return { bill_no: String(root.pay_item_no || "").trim() || title, title };
+}
+
+const SUB_BILL_TITLES = { "Bill 7": "Sub Structure Income", "Bill 8": "Sub Income" };
+
+function bill_title(frm, bill_no) {
+	if (SUB_BILL_TITLES[bill_no]) return __(SUB_BILL_TITLES[bill_no]);
+	const row = (frm.doc.detail_revenue || []).find((r) => r.bill_no === bill_no && r.pay_item);
+	const bill = row && task_bill(frm, row.pay_item);
+	const tree_bill = project_bill(frm, bill_no);
+	return (tree_bill && tree_bill.title) || (bill && bill.title) || bill_no;
+}
+
+// Item column of the per-bill tables: 1, 2, 3 … as in the Excel, blank on the Total row.
+const BILL_SEQ_FIELD = {
+	text: true,
+	compute: (row) => (row.section === "Total" || row.bill_no === "Total" ? "" : String(row.idx || "")),
+};
 
 const TASK_ITEM_NO_FIELD = { text: true, compute: (row, frm) => task_item_no(frm, row.task || row.pay_item) };
 
@@ -622,22 +649,22 @@ const TABLE_HTML_LAYOUTS = {
 		title: "Income Expense Summary",
 		table: "income_expense_summary",
 		groups: ["", "", "Contract", "Plan", "Plan", "Plan", "Income", "Income", "Income", "Expense", "Expense", "Expense", "Profit", "Profit", "Share"],
-		columns: ["Section", "Item", "Contract Amount", "Previous Plan", "Current Plan", "To Date Plan", "Previous Income", "Current Income", "To Date Income", "Previous Expense", "Current Expense", "To Date Expense", "Current Profit", "Margin %", "Share %"],
-		fields: ["section", "item", { compute: income_contract_amount }, "previous_plan_amount", "current_plan_amount", "to_date_plan_amount", "previous_income_amount", "current_income_amount", "to_date_income_amount", "previous_expense_amount", "current_expense_amount", "to_date_expense_amount", "current_profit", "margin_pct", "execution_share_pct"],
+		columns: ["S.No.", "Description", "Contract Amount", "Previous Plan", "Current Plan", "To Date Plan", "Previous Income", "Current Income", "To Date Income", "Previous Expense", "Current Expense", "To Date Expense", "Current Profit", "Margin %", "Share %"],
+		fields: [BILL_SEQ_FIELD, "item", { compute: income_contract_amount }, "previous_plan_amount", "current_plan_amount", "to_date_plan_amount", "previous_income_amount", "current_income_amount", "to_date_income_amount", "previous_expense_amount", "current_expense_amount", "to_date_expense_amount", "current_profit", "margin_pct", "execution_share_pct"],
 	},
 	payment_html: {
 		title: "Payment vs Accomplishment",
 		table: "payment_vs_accomplishment",
 		groups: ["", "", "Executed", "Executed", "Executed", "Executed", "Executed", "Certified", "Variance", ""],
-		columns: ["Bill No", "Description", "Contract Amount", "Previous Executed", "This Period Executed", "To Date Executed", "To Date Executed %", "To Date Certified", "Variance", "Remark"],
-		fields: ["bill_no", "description", "contract_amount", "previous_executed", "current_executed", "to_date_executed", "executed_pct", "certified_to_date", "variance_amount", "remarks"],
+		columns: ["Item", "Description", "Contract Amount", "Previous Executed", "This Period Executed", "To Date Executed", "To Date Executed %", "To Date Certified", "Variance", "Remark"],
+		fields: [BILL_SEQ_FIELD, "description", "contract_amount", "previous_executed", "current_executed", "to_date_executed", "executed_pct", "certified_to_date", "variance_amount", "remarks"],
 	},
 	plan_html: {
 		title: "Plan vs Accomplishment",
 		table: "plan_vs_accomplishment",
 		groups: ["", "", "Plan", "Plan", "Plan", "Actual", "Actual", "Actual", "Expense", "Expense", "Expense", "Variance", "Variance", "Variance", "Variance", "Adjustment", "Adjustment"],
-		columns: ["Bill No", "Description", "Previous Plan", "Current Plan", "To Date Plan", "Previous Actual", "Current Actual", "To Date Actual", "Previous Expense", "Current Expense", "To Date Expense", "Plan Variance", "Plan Variance %", "Expense Variance", "Expense Variance %", "Price Adjustment %", "Adjusted Amount"],
-		fields: ["bill_no", "description", "previous_plan_amount", "current_plan_amount", "to_date_plan_amount", "previous_actual_amount", "current_actual_amount", "to_date_actual_amount", "previous_expense_amount", "current_expense_amount", "to_date_expense_amount", "plan_variance_amount", "plan_variance_pct", "expense_variance_amount", "expense_variance_pct", "price_adjustment_pct", "adjusted_amount"],
+		columns: ["Item", "Description", "Previous Plan", "Current Plan", "To Date Plan", "Previous Actual", "Current Actual", "To Date Actual", "Previous Expense", "Current Expense", "To Date Expense", "Plan Variance", "Plan Variance %", "Expense Variance", "Expense Variance %", "Price Adjustment %", "Adjusted Amount"],
+		fields: [BILL_SEQ_FIELD, "description", "previous_plan_amount", "current_plan_amount", "to_date_plan_amount", "previous_actual_amount", "current_actual_amount", "to_date_actual_amount", "previous_expense_amount", "current_expense_amount", "to_date_expense_amount", "plan_variance_amount", "plan_variance_pct", "expense_variance_amount", "expense_variance_pct", "price_adjustment_pct", "adjusted_amount"],
 	},
 	issue_html: {
 		title: "Mobilization, Problems and Accidents",
@@ -704,8 +731,13 @@ function equipment_to_date_total_expense(row) {
 }
 
 function income_contract_amount(row, frm) {
-	const rows = (frm && frm.doc.detail_revenue) || [];
-	if (!rows.length) return 0;
+	if (!frm) return 0;
+	const rows = frm.doc.detail_revenue || [];
+	if ((billCache[frm.doc.project] || []).length) {
+		if (row.section !== "Total") return bill_contract_amount(frm, row.bill_no, rows.filter((r) => r.bill_no === row.bill_no));
+		const groups = bill_groups(frm);
+		return flt(Object.keys(groups).reduce((total, bill_no) => total + bill_contract_amount(frm, bill_no, groups[bill_no]), 0), 2);
+	}
 	const matching =
 		row.section === "Total" ? rows : rows.filter((revenue) => revenue.bill_no === row.bill_no);
 	return flt(
@@ -752,6 +784,14 @@ function load_task_options(frm, force = false) {
 		args: { project },
 		callback: (r) => {
 			taskGroupCache[project] = r.message || [];
+			if (frm.doc && frm.doc.project === project) render_table_html(frm);
+		},
+	});
+	frappe.call({
+		method: `${NS}.get_project_bills`,
+		args: { project },
+		callback: (r) => {
+			billCache[project] = r.message || [];
 			if (frm.doc && frm.doc.project === project) render_table_html(frm);
 		},
 	});
@@ -1624,7 +1664,9 @@ function fetch_task_values(frm, cdt, cdn) {
 			});
 			return;
 		}
-		row.bill_no = value_or(row.bill_no, bill_no_from_pay_item(task.custom_pay_item_no));
+		row.bill_no =
+			(task_bill(frm, row.task) || {}).bill_no ||
+			value_or(row.bill_no, bill_no_from_pay_item(task.custom_pay_item_no));
 		row.pay_item = value_or(row.pay_item, row.task);
 		row.activity = value_or(row.activity, task.subject || row.task);
 		row.uom = value_or(row.uom, task.custom_unit);
@@ -2800,7 +2842,9 @@ function enrich_progress_row_from_task(frm, row) {
 		])
 		.then((r) => {
 			const task = (r && r.message) || {};
-			row.bill_no = value_or(row.bill_no, bill_no_from_pay_item(task.custom_pay_item_no));
+			row.bill_no =
+				(task_bill(frm, row.task) || {}).bill_no ||
+				value_or(row.bill_no, bill_no_from_pay_item(task.custom_pay_item_no));
 			row.pay_item = value_or(row.pay_item, row.task);
 			row.activity = value_or(row.activity, task.subject || row.task);
 			row.uom = value_or(row.uom, task.custom_unit);
@@ -3197,7 +3241,7 @@ function build_detail_revenue(frm) {
 		const contract_qty = flt(source.contract_qty);
 		return {
 			source_row: source.name,
-			bill_no: source.bill_no || "Bill 1",
+			bill_no: (task_bill(frm, source.task) || {}).bill_no || source.bill_no || "Bill 1",
 			pay_item: source.pay_item,
 			activity: source.activity,
 			uom: source.uom,
@@ -3221,7 +3265,7 @@ function build_detail_revenue(frm) {
 		const current_amount = flt(executed_qty * rate, 2);
 		rows.push({
 			source_row: source.name,
-			bill_no: "Bill 6",
+			bill_no: (task_bill(frm, source.task) || {}).bill_no || "Bill 6",
 			pay_item: source.task,
 			activity: source.activity || source.task,
 			uom: source.uom,
@@ -3638,13 +3682,28 @@ function detail_expense_report_rows(frm) {
 	return rows;
 }
 
+// Every top-level group of the task tree in BOQ order, as the Excel lists the bills (mirrors
+// _bill_groups): bill no → revenue rows, then other bills of Detail Revenue (subcontract).
 function bill_groups(frm) {
-	return (frm.doc.detail_revenue || []).reduce((groups, row) => {
+	const groups = {};
+	(billCache[frm.doc.project] || []).forEach((bill) => {
+		groups[bill.bill_no] = [];
+	});
+	(frm.doc.detail_revenue || []).forEach((row) => {
 		const bill_no = row.bill_no || "Bill 1";
 		if (!groups[bill_no]) groups[bill_no] = [];
 		groups[bill_no].push(row);
-		return groups;
-	}, {});
+	});
+	return groups;
+}
+
+function project_bill(frm, bill_no) {
+	return (billCache[frm.doc.project] || []).find((bill) => bill.bill_no === bill_no) || null;
+}
+
+function bill_contract_amount(frm, bill_no, revenue_rows) {
+	const bill = project_bill(frm, bill_no);
+	return bill ? flt(bill.contract_amount) : sum_rows(revenue_rows, "contract_amount");
 }
 
 function expense_total_row(frm) {
@@ -3679,7 +3738,7 @@ function build_income_expense_summary(frm) {
 		return {
 			section: "Bill",
 			bill_no: bill_no,
-			item: `${bill_no} income vs expense`,
+			item: bill_title(frm, bill_no),
 			previous_plan_amount: previous_plan,
 			current_plan_amount: current_plan,
 			to_date_plan_amount: flt(previous_plan + current_plan, 2),
@@ -3699,7 +3758,7 @@ function build_income_expense_summary(frm) {
 	const bill_rows = rows.slice();
 	rows.push({
 		section: "Total",
-		item: "Total Income Expense Summary",
+		item: __("Total"),
 		previous_plan_amount: sum_rows(bill_rows, "previous_plan_amount"),
 		current_plan_amount: sum_rows(bill_rows, "current_plan_amount"),
 		to_date_plan_amount: sum_rows(bill_rows, "to_date_plan_amount"),
@@ -3719,14 +3778,14 @@ function build_income_expense_summary(frm) {
 
 function build_payment_vs_accomplishment(frm) {
 	const manual = (frm.doc.payment_vs_accomplishment || []).reduce((map, row) => {
-		if (!row.bill_no) return map;
+		if (!row.bill_no || row.bill_no === "Total") return map;
 		map[row.bill_no] = row;
 		return map;
 	}, {});
 	const groups = bill_groups(frm);
 	const rows = Object.keys(groups).map((bill_no) => {
 		const revenue_rows = groups[bill_no];
-		const contract = sum_rows(revenue_rows, "contract_amount");
+		const contract = bill_contract_amount(frm, bill_no, revenue_rows);
 		const previous = sum_rows(revenue_rows, "previous_amount");
 		const current = sum_rows(revenue_rows, "current_amount");
 		const to_date = sum_rows(revenue_rows, "to_date_amount");
@@ -3739,7 +3798,7 @@ function build_payment_vs_accomplishment(frm) {
 		);
 		return {
 			bill_no: bill_no,
-			description: `${bill_no} payment vs accomplishment`,
+			description: bill_title(frm, bill_no),
 			contract_amount: contract,
 			previous_executed: previous,
 			current_executed: current,
@@ -3752,6 +3811,17 @@ function build_payment_vs_accomplishment(frm) {
 			remarks: saved.remarks,
 		};
 	});
+	if (rows.length) {
+		const total = { bill_no: "Total", description: __("Total") };
+		[
+			"contract_amount", "previous_executed", "current_executed", "to_date_executed",
+			"certified_previous", "certified_current", "certified_to_date", "variance_amount",
+		].forEach((field) => {
+			total[field] = sum_rows(rows, field);
+		});
+		total.executed_pct = pct(total.to_date_executed, total.contract_amount);
+		rows.push(total);
+	}
 	set_table(frm, "payment_vs_accomplishment", rows);
 }
 
@@ -3761,17 +3831,18 @@ function build_plan_vs_accomplishment(frm) {
 		return map;
 	}, {});
 	const rows = (frm.doc.income_expense_summary || [])
-		.filter((row) => row.section === "Bill")
+		.filter((row) => row.section === "Bill" || row.section === "Total")
 		.map((row) => {
+			const bill_no = row.section === "Total" ? "Total" : row.bill_no;
 			const actual = flt(row.current_income_amount);
 			const plan = flt(row.current_plan_amount);
 			const expense = flt(row.current_expense_amount);
 			const plan_variance = flt(actual - plan, 2);
 			const expense_variance = flt(actual - expense, 2);
-			const adjustment = flt(manual[row.bill_no]);
+			const adjustment = flt(manual[bill_no]);
 			return {
-				bill_no: row.bill_no,
-				description: `${row.bill_no} plan vs accomplishment`,
+				bill_no: bill_no,
+				description: row.item || row.bill_no,
 				previous_plan_amount: flt(row.previous_plan_amount),
 				current_plan_amount: plan,
 				to_date_plan_amount: flt(row.to_date_plan_amount),
@@ -3858,10 +3929,7 @@ function recalculate_totals(frm) {
 
 	frm.doc.total_planned_amount = planned;
 	frm.doc.total_actual_amount = executed;
-	frm.doc.total_structure_income = sum_rows(
-		(frm.doc.detail_revenue || []).filter((row) => row.bill_no === "Bill 6"),
-		"current_amount"
-	);
+	frm.doc.total_structure_income = sum_rows(frm.doc.daily_structure_income, "amount");
 	frm.doc.total_sub_work_revenue = sum_rows(frm.doc.daily_sub_work_evaluation, "amount");
 	frm.doc.total_structure_income_sub = sum_rows(frm.doc.daily_structure_income_sub, "amount");
 	frm.doc.total_sub_income = sum_rows(frm.doc.daily_sub_income, "current_amount");

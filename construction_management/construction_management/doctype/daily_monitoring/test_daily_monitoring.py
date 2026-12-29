@@ -8,6 +8,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from construction_management.construction_management.doctype.daily_monitoring.daily_monitoring import (
+	_task_bills,
 	dr_summary_report,
 	render_dr_summary,
 	_build_detail_expense,
@@ -1149,6 +1150,34 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual([r.efficiency for r in block.rows], [80.0, None, 75.0])
 		self.assertEqual(block.average_efficiency, 77.5)
 		self.assertEqual(block.rows[1].work, "Idle Rain")
+
+	def test_bills_are_top_level_groups(self):
+		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DM Bills"}).insert(ignore_permissions=True)
+
+		def task(subject, parent=None, group=0, item=None):
+			return frappe.get_doc({"doctype": "Task", "subject": subject, "project": project.name, "parent_task": parent,
+				"is_group": group, "custom_pay_item_no": item}).insert(ignore_permissions=True).name
+
+		general = task("General", group=1, item="1000")
+		section = task("Insurance", parent=general, group=1, item="b")
+		item = task("Contractor's all risk", parent=section, item="a")
+		other = task("Bill No. 2: Earthworks", group=1)
+		cut = task("Cut to spoil", parent=other, item="ii")
+		bills = _task_bills([item, cut])
+		self.assertEqual((bills[item].bill_no, bills[item].title), ("1000", "General"))
+		self.assertEqual(bills[cut].bill_no, "Bill No. 2: Earthworks")
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.project = project.name
+		doc.set("daily_progress", [{"task": item, "executed_qty": 1, "rate": 10}, {"task": cut}])
+		_calculate_source_rows(doc)
+		self.assertEqual([r.bill_no for r in doc.daily_progress], ["1000", "Bill No. 2: Earthworks"])
+		doc.set("detail_revenue", [{"bill_no": "1000", "pay_item": item, "contract_amount": 5}])
+		_build_payment_vs_accomplishment(doc)
+		# Every top-level group, also one without work, in BOQ order, then the Total row (as in the Excel).
+		self.assertEqual(
+			[(r.bill_no, r.description) for r in doc.payment_vs_accomplishment],
+			[("1000", "General"), ("Bill No. 2: Earthworks", "Bill No. 2: Earthworks"), ("Total", "Total")],
+		)
 
 	def test_dr_summary_report_like_excel(self):
 		project = frappe.get_doc({"doctype": "Project", "project_name": "_Test DR Summary"}).insert(ignore_permissions=True)

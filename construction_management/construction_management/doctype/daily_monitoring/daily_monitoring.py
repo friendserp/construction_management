@@ -299,6 +299,14 @@ def get_task_groups(project=None):
 	]
 
 
+@frappe.whitelist()
+def get_project_bills(project=None):
+	"""The bills (top-level groups) of the project for the per-bill tables of the form."""
+	if project:
+		frappe.get_doc("Project", project).check_permission("read")
+	return _project_bills(project)
+
+
 def _validate_task_groups(doc):
 	if not doc.project:
 		return
@@ -360,6 +368,89 @@ def _bill_no_from_pay_item(value):
 		if separator in text:
 			return text.split(separator)[0].strip() or "Bill 1"
 	return text
+
+
+TOTAL_BILL = "Total"
+SUB_BILL_TITLES = {"Bill 7": "Sub Structure Income", "Bill 8": "Sub Income"}
+
+
+def _task_bills(tasks):
+	"""Pay item → its bill: the top-level group of the task tree, as on the IPC.
+	{task: {bill_no, title}}: bill_no = the group's pay item no. (else its subject), title = subject."""
+	tasks = list({task for task in tasks if task})
+	if not tasks:
+		return {}
+	rows = frappe.get_all(
+		"Task", filters={"name": ["in", tasks]}, fields=["name", "project", "lft", "rgt", "parent_task"]
+	)
+	projects = list({row.project for row in rows if row.project})
+	roots = {}
+	if projects:
+		for root in frappe.get_all(
+			"Task",
+			filters={"project": ["in", projects], "parent_task": ["is", "not set"]},
+			fields=["name", "subject", "custom_pay_item_no", "lft", "rgt", "project"],
+		):
+			roots.setdefault(root.project, []).append(root)
+	out = {}
+	for row in rows:
+		root = next(
+			(
+				r
+				for r in roots.get(row.project, [])
+				if cint(r.lft) <= cint(row.lft) and cint(row.rgt) <= cint(r.rgt)
+			),
+			None,
+		)
+		if not root:
+			continue
+		title = (root.subject or root.name).strip()
+		out[row.name] = frappe._dict(
+			bill_no=str(root.custom_pay_item_no or "").strip() or title, title=title
+		)
+	return out
+
+
+def _project_bills(project):
+	"""Every top-level group of the project's task tree in BOQ order, as the Excel lists the bills
+	(also those with no work yet): [{bill_no, title, contract_amount}], the contract amount being the
+	sum of the open pay items under the group."""
+	if not project:
+		return []
+	tasks = frappe.get_all(
+		"Task",
+		filters={"project": project, "status": ["!=", "Cancelled"]},
+		fields=[
+			"name", "subject", "custom_pay_item_no", "parent_task", "is_group", "lft", "rgt",
+			"custom_contract_amount", "custom_contract_qty", "custom_unit_rate",
+		],
+		order_by="lft asc",
+	)
+	bills = []
+	for root in (task for task in tasks if not task.parent_task):
+		title = (root.subject or root.name).strip()
+		amount = sum(
+			flt(task.custom_contract_amount) or flt(task.custom_contract_qty) * flt(task.custom_unit_rate)
+			for task in tasks
+			if not task.is_group and cint(root.lft) <= cint(task.lft) and cint(task.rgt) <= cint(root.rgt)
+		)
+		bills.append(
+			frappe._dict(
+				bill_no=str(root.custom_pay_item_no or "").strip() or title,
+				title=title,
+				contract_amount=flt(amount, 2),
+			)
+		)
+	return bills
+
+
+def _bill_titles(doc):
+	"""Bill no → bill name for the per-bill tables (Income Expense Summary, Payment / Plan vs
+	Accomplishment)."""
+	titles = {bill: _(title) for bill, title in SUB_BILL_TITLES.items()}
+	for bill in _task_bills([row.get("pay_item") for row in doc.get("detail_revenue") or []]).values():
+		titles.setdefault(bill.bill_no, bill.title)
+	return titles
 
 
 EQUIPMENT_GROUP_KEYWORDS = (
@@ -1543,9 +1634,13 @@ def _calculate_source_rows(doc):
 			"custom_todate_exexuted_qty",
 		],
 	)
+	bills = _task_bills([row.task for row in doc.daily_progress or []])
 	for row in doc.daily_progress or []:
 		task_meta = progress_meta.get(row.task) or {}
-		row.bill_no = row.bill_no or _bill_no_from_pay_item(task_meta.get("custom_pay_item_no"))
+		bill = bills.get(row.task)
+		row.bill_no = (bill and bill.bill_no) or row.bill_no or _bill_no_from_pay_item(
+			task_meta.get("custom_pay_item_no")
+		)
 		row.pay_item = row.pay_item or row.task
 		row.activity = row.activity or task_meta.get("subject") or row.task
 		row.uom = row.uom or task_meta.get("custom_unit")
@@ -1871,6 +1966,7 @@ def _with_previous(previous, row):
 
 def _build_detail_revenue(doc):
 	rows = []
+	structure_bills = _task_bills([source.task for source in doc.get("daily_structure_income") or []])
 	for source in doc.daily_progress or []:
 		rate = flt(source.get("rate"))
 		contract_qty = flt(source.get("contract_qty"))
@@ -1911,7 +2007,7 @@ def _build_detail_revenue(doc):
 				structure_previous[STRUCTURE_INCOME_TABLE].get(source.task),
 				{
 				"source_row": source.name,
-				"bill_no": "Bill 6",
+				"bill_no": (structure_bills.get(source.task) or {}).get("bill_no") or "Bill 6",
 				"pay_item": source.task,
 				"activity": source.activity or source.task,
 				"uom": source.uom,
@@ -2274,10 +2370,20 @@ def _build_detail_expense(doc):
 
 
 def _bill_groups(doc):
+	"""Bill no → {bill_no, title, contract_amount, rows}: every top-level group of the task tree in
+	BOQ order (as in the Excel), then any other bill of Detail Revenue (subcontract)."""
 	groups = {}
+	for bill in _project_bills(doc.get("project")):
+		groups.setdefault(
+			bill.bill_no,
+			{"bill_no": bill.bill_no, "title": bill.title, "contract_amount": bill.contract_amount, "rows": []},
+		)
+	titles = _bill_titles(doc)
 	for row in doc.detail_revenue or []:
 		bill_no = row.get("bill_no") or "Bill 1"
-		group = groups.setdefault(bill_no, {"bill_no": bill_no, "rows": []})
+		group = groups.setdefault(
+			bill_no, {"bill_no": bill_no, "title": titles.get(bill_no) or bill_no, "contract_amount": None, "rows": []}
+		)
 		group["rows"].append(row)
 	return groups
 
@@ -2321,7 +2427,7 @@ def _build_income_expense_summary(doc):
 			{
 				"section": "Bill",
 				"bill_no": bill_no,
-				"item": f"{bill_no} income vs expense",
+				"item": group["title"],
 				"previous_plan_amount": previous_plan,
 				"current_plan_amount": current_plan,
 				"to_date_plan_amount": to_date_plan,
@@ -2346,7 +2452,7 @@ def _build_income_expense_summary(doc):
 	rows.append(
 		{
 			"section": "Total",
-			"item": "Total Income Expense Summary",
+			"item": _("Total"),
 			"previous_plan_amount": sum_field("previous_plan_amount"),
 			"current_plan_amount": sum_field("current_plan_amount"),
 			"to_date_plan_amount": sum_field("to_date_plan_amount"),
@@ -2379,9 +2485,14 @@ def _ipc_certified_by_bill(doc):
 	if not ipc:
 		return None
 	bill_of_task = {row.get("pay_item"): row.get("bill_no") for row in doc.detail_revenue or [] if row.get("pay_item")}
+	tree_bills = _task_bills([task for task in items if task not in bill_of_task])
 	out = {}
 	for task, item in items.items():
-		bill_no = bill_of_task.get(task) or _bill_no_from_pay_item(item.pay_item_no)
+		bill_no = (
+			bill_of_task.get(task)
+			or (tree_bills.get(task) or {}).get("bill_no")
+			or _bill_no_from_pay_item(item.pay_item_no)
+		)
 		bill = out.setdefault(
 			bill_no,
 			{
@@ -2406,7 +2517,7 @@ def _build_payment_vs_accomplishment(doc):
 			"remarks": row.get("remarks"),
 		}
 		for row in _child_rows(doc, PAYMENT_TABLE)
-		if row.get("bill_no")
+		if row.get("bill_no") and row.get("bill_no") != TOTAL_BILL
 	}
 	ipc_certified = _ipc_certified_by_bill(doc)
 	if ipc_certified is not None:
@@ -2414,7 +2525,9 @@ def _build_payment_vs_accomplishment(doc):
 	rows = []
 	for bill_no, group in _bill_groups(doc).items():
 		revenue_rows = group["rows"]
-		contract = flt(sum(flt(row.get("contract_amount")) for row in revenue_rows), 2)
+		contract = group.get("contract_amount")
+		if contract is None:
+			contract = flt(sum(flt(row.get("contract_amount")) for row in revenue_rows), 2)
 		previous = flt(sum(flt(row.get("previous_amount")) for row in revenue_rows), 2)
 		current = flt(sum(flt(row.get("current_amount")) for row in revenue_rows), 2)
 		to_date = flt(sum(flt(row.get("to_date_amount")) for row in revenue_rows), 2)
@@ -2427,7 +2540,7 @@ def _build_payment_vs_accomplishment(doc):
 		rows.append(
 			{
 				"bill_no": bill_no,
-				"description": f"{bill_no} payment vs accomplishment",
+				"description": group["title"],
 				"contract_amount": contract,
 				"previous_executed": previous,
 				"current_executed": current,
@@ -2440,6 +2553,15 @@ def _build_payment_vs_accomplishment(doc):
 				"remarks": certified.get("remarks"),
 			}
 		)
+	if rows:
+		total = {"bill_no": TOTAL_BILL, "description": _("Total")}
+		for field in (
+			"contract_amount", "previous_executed", "current_executed", "to_date_executed",
+			"certified_previous", "certified_current", "certified_to_date", "variance_amount",
+		):
+			total[field] = flt(sum(flt(row.get(field)) for row in rows), 2)
+		total["executed_pct"] = _pct(total["to_date_executed"], total["contract_amount"])
+		rows.append(total)
 	_set_child_rows(doc, "payment_vs_accomplishment", PAYMENT_TABLE, rows)
 
 
@@ -2450,11 +2572,11 @@ def _build_plan_vs_accomplishment(doc):
 		if row.get("bill_no")
 	}
 	summary_rows = [
-		row for row in _child_rows(doc, INCOME_SUMMARY_TABLE) if row.get("section") == "Bill"
+		row for row in _child_rows(doc, INCOME_SUMMARY_TABLE) if row.get("section") in ("Bill", "Total")
 	]
 	rows = []
 	for row in summary_rows:
-		bill_no = row.get("bill_no")
+		bill_no = row.get("bill_no") if row.get("section") == "Bill" else TOTAL_BILL
 		actual = flt(row.get("current_income_amount"))
 		plan = flt(row.get("current_plan_amount"))
 		expense = flt(row.get("current_expense_amount"))
@@ -2464,7 +2586,7 @@ def _build_plan_vs_accomplishment(doc):
 		rows.append(
 			{
 				"bill_no": bill_no,
-				"description": f"{bill_no} plan vs accomplishment",
+				"description": row.get("item") or bill_no,
 				"previous_plan_amount": flt(row.get("previous_plan_amount")),
 				"current_plan_amount": plan,
 				"to_date_plan_amount": flt(row.get("to_date_plan_amount")),
@@ -2500,14 +2622,7 @@ def _calculate_totals(doc):
 
 	doc.total_planned_amount = planned
 	doc.total_actual_amount = executed
-	doc.total_structure_income = flt(
-		sum(
-			flt(row.get("current_amount"))
-			for row in (doc.detail_revenue or [])
-			if row.get("bill_no") == "Bill 6"
-		),
-		2,
-	)
+	doc.total_structure_income = total(STRUCTURE_INCOME_TABLE, "amount")
 	doc.total_sub_work_revenue = total(SUB_WORK_EVALUATION_TABLE, "amount")
 	doc.total_structure_income_sub = total(STRUCTURE_INCOME_SUB_TABLE, "amount")
 	doc.total_sub_income = total(SUB_INCOME_TABLE, "current_amount")

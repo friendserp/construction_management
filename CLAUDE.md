@@ -67,7 +67,7 @@ Task custom fields used across the app:
 
 | Field | Meaning |
 |---|---|
-| `custom_pay_item_no` | Pay item no. The bill no. is taken from its prefix (`_bill_no_from_pay_item`) |
+| `custom_pay_item_no` | Pay item no. The bill of a pay item is its **top-level group** (`_task_bills` / JS `task_bill`: the group's pay item no., else its subject), as on the IPC; Daily Monitoring's per-bill tables (Income Expense Summary, Payment / Plan vs Accomplishment) list **every** top-level group in BOQ order as in the Excel (`_project_bills` / `get_project_bills`, contract amount = all open pay items under the group), numbered 1, 2, 3 … with the group's subject as description, then a Total row. `_bill_no_from_pay_item` (prefix) is only the fallback for tasks outside a tree |
 | `custom_unit` (Link UOM) | Unit |
 | `custom_contract_qty` | Contract quantity |
 | `custom_unit_rate` | Unit rate |
