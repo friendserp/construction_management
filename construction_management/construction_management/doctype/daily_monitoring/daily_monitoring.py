@@ -198,10 +198,24 @@ def _task_cache(project):
 	rows = frappe.get_all(
 		"Task",
 		filters={"project": project},
-		fields=["name", "subject", "parent_task", "is_group", "custom_pay_item_no", "custom_unit_rate"],
+		fields=["name", "subject", "parent_task", "is_group", "custom_pay_item_no", "custom_unit_rate", "lft"],
 		order_by="name",
 	)
 	return {row.name: row for row in rows}
+
+
+def _task_path(task, cache):
+	"""The group tasks above a pay item, top-level bill first, for the tree headings of the HTML
+	tables: [{name, subject, pay_item_no}, ...]."""
+	path = []
+	seen = {task}
+	parent = cache[task].parent_task if task in cache else None
+	while parent in cache and parent not in seen:
+		seen.add(parent)
+		row = cache[parent]
+		path.append({"name": row.name, "subject": row.subject or row.name, "pay_item_no": row.custom_pay_item_no or ""})
+		parent = row.parent_task
+	return path[::-1]
 
 
 def _task_main_group(task, cache):
@@ -246,6 +260,8 @@ def get_task_options(project=None, group="other"):
 				"label": row.subject or name,
 				"main_group": main_group.subject if main_group else "",
 				"group": "structure" if structure else "other",
+				"lft": cint(row.lft),
+				"path": _task_path(name, cache),
 			}
 		)
 	return options
@@ -442,6 +458,7 @@ def _run_calculations(doc):
 	_prepare_structure_income_rows(doc)
 	_prepare_structure_income_sub_rows(doc)
 	_refresh_daily_cost_rows(doc)
+	_fill_previous_resources(doc)
 	_calculate_source_rows(doc)
 	_calculate_rcp_production(doc)
 	_build_detail_revenue(doc)
@@ -546,6 +563,48 @@ def _last_rows(doc, child_doctype, key_field, fields):
 	for row in rows:
 		last.setdefault(row.get(key_field), row)
 	return last
+
+
+EQUIPMENT_CARRY = ("equipment", "ownership", "use_type", "equipment_group", "subgroup", "rental_rate_op", "rental_rate_idle")
+MATERIAL_CARRY = ("item_code", "description", "unit", "unit_price", "standard_consumption", "current_balance")
+
+
+def _previous_resource_rows(project, report_date, exclude=None):
+	"""Equipment (by plate) and materials that appear in earlier submitted reports of the project,
+	as new rows: the machine's details and rental rates, the material's unit, price and closing
+	balance (as today's previous balance). Their previous / to-date figures follow on save."""
+	doc = frappe._dict(project=project, report_date=report_date, name=exclude or "")
+	equipment = []
+	for plate_no, last in _last_rows(doc, EQUIPMENT_TABLE, "plate_no", EQUIPMENT_CARRY).items():
+		if plate_no:
+			equipment.append(dict({field: last.get(field) for field in EQUIPMENT_CARRY}, plate_no=plate_no))
+	material = []
+	for name, last in _last_rows(doc, MATERIAL_TABLE, "material", MATERIAL_CARRY).items():
+		if not name:
+			continue
+		row = {field: last.get(field) for field in MATERIAL_CARRY if field != "current_balance"}
+		row.update(material=name, previous_balance=flt(last.get("current_balance")))
+		material.append(row)
+	return equipment, material
+
+
+def _fill_previous_resources(doc):
+	"""With List All Pay Items, the Equipment and Material tables also list every machine and
+	material with history in earlier submitted reports, so their to-date figures carry on."""
+	if not doc.project or not cint(doc.get("list_all_pay_items")) or cint(doc.docstatus) != 0:
+		return
+	equipment, material = _previous_resource_rows(doc.project, doc.report_date, doc.name)
+	plates = {row.plate_no for row in doc.get("daily_equipment") or [] if row.get("plate_no")}
+	for row in equipment:
+		if row["plate_no"] not in plates:
+			doc.append("daily_equipment", row)
+	existing = doc.get("daily_material") or []
+	materials = {row.material for row in existing if row.get("material")}
+	items = {row.item_code for row in existing if row.get("item_code")}
+	for row in material:
+		if row["material"] in materials or (row.get("item_code") and row["item_code"] in items):
+			continue
+		doc.append("daily_material", row)
 
 
 def _carry_over(row, last, fields):
@@ -3086,6 +3145,14 @@ def get_daily_seed(weekly_plan=None, report_date=None, project=None):
 				"standard_consumption": flt(line["extra"].get("standard_consumption")),
 			}
 		)
+
+	# Machines and materials with history in earlier reports come too (no plan figures), so the
+	# day lists them as soon as it is loaded.
+	previous_equipment, previous_material = _previous_resource_rows(wp.project, report_date)
+	for row in previous_equipment:
+		equipment.setdefault(row["plate_no"], row)
+	planned_materials = {row["material"] for row in material}
+	material.extend(row for row in previous_material if row["material"] not in planned_materials)
 
 	return {
 		"weekly_plan": weekly_plan,

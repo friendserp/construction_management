@@ -9,6 +9,9 @@ from frappe.utils import flt
 
 from construction_management.construction_management.doctype.daily_monitoring.daily_monitoring import (
 	_build_detail_expense,
+	_fill_previous_resources,
+	EQUIPMENT_TABLE,
+	MATERIAL_TABLE,
 	_build_detail_revenue,
 	_build_dr_summary,
 	_build_income_expense_summary,
@@ -1166,6 +1169,38 @@ class TestDailyMonitoring(FrappeTestCase):
 		doc.set("daily_progress", [])
 		_fill_all_pay_items(doc)
 		self.assertEqual(doc.daily_progress, [])
+
+		# The HTML tables draw the tree from each pay item's group path, bill first.
+		sub = task("Earthworks", road, group=1)
+		t3 = task("Embankment", sub)
+		options = {o["name"]: o for o in get_task_options(project.name, "all")}
+		self.assertEqual([g["subject"] for g in options[t3]["path"]], ["Road Works", "Earthworks"])
+		self.assertEqual([g["subject"] for g in options[t1]["path"]], ["Road Works"])
+		self.assertLess(options[t1]["lft"], options[t3]["lft"])
+
+	def test_previous_equipment_and_material_listed(self):
+		last = {
+			EQUIPMENT_TABLE: {"PL-1": frappe._dict(plate_no="PL-1", equipment="Dozer", rental_rate_op=900)},
+			MATERIAL_TABLE: {
+				"Cement": frappe._dict(material="Cement", unit="Bag", unit_price=10, current_balance=40),
+				"Sand": frappe._dict(material="Sand", item_code="SAND", unit="m3", current_balance=5),
+			},
+		}
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.update({"project": "_Test", "report_date": "2027-01-10", "list_all_pay_items": 1})
+		doc.append("daily_material", {"item_code": "SAND", "consumed_qty": 2})
+		with patch(f"{DM}._last_rows", side_effect=lambda d, table, *a: last.get(table, {})):
+			_fill_previous_resources(doc)
+		self.assertEqual([(r.plate_no, r.rental_rate_op) for r in doc.daily_equipment], [("PL-1", 900)])
+		# Sand is already there by item code; Cement comes with its balance carried over.
+		self.assertEqual([r.get("material") or r.item_code for r in doc.daily_material], ["SAND", "Cement"])
+		self.assertEqual(doc.daily_material[1].previous_balance, 40)
+		self.assertEqual(doc.daily_material[1].unit_price, 10)
+		doc.daily_equipment, doc.daily_material = [], []
+		doc.list_all_pay_items = 0
+		with patch(f"{DM}._last_rows", side_effect=lambda d, table, *a: last.get(table, {})):
+			_fill_previous_resources(doc)
+		self.assertEqual(doc.daily_equipment, [])
 
 	def test_structure_income_has_history(self):
 		doc = frappe.new_doc("Daily Monitoring")

@@ -92,6 +92,50 @@ function task_item_no(frm, task) {
 
 const TASK_ITEM_NO_FIELD = { text: true, compute: (row, frm) => task_item_no(frm, row.task || row.pay_item) };
 
+// Pay item tables show the BOQ tree: rows in BOQ (lft) order, with a heading row for every
+// bill / section group above them (indented by level). S.No. counts only the pay items.
+function with_task_tree(rows, frm, task_of) {
+	const options = {};
+	(taskOptionCache[frm && frm.doc && frm.doc.project] || []).forEach((option) => {
+		options[option.name] = option;
+	});
+	const report = (rows || []).map((row) => Object.assign({}, row));
+	if (!Object.keys(options).length) return report;
+	// Rows without a task (typed lines) stay right after the row they follow.
+	let last_lft = -1;
+	const keyed = report.map((row, position) => {
+		const option = options[task_of(row)];
+		if (option) last_lft = option.lft;
+		return { row, option, lft: option ? option.lft : last_lft, position };
+	});
+	keyed.sort((a, b) => a.lft - b.lft || a.position - b.position);
+	const result = [];
+	let current = [];
+	let seq = 0;
+	keyed.forEach(({ row, option }) => {
+		if (option) {
+			const path = option.path || [];
+			let same = 0;
+			while (same < current.length && same < path.length && current[same].name === path[same].name) same += 1;
+			for (let level = same; level < path.length; level += 1) {
+				const group = path[level];
+				result.push({
+					row_type: "Section",
+					description: [group.pay_item_no, group.subject].filter(Boolean).join(" "),
+					level,
+				});
+			}
+			current = path;
+		}
+		seq += 1;
+		row.__seq = seq;
+		result.push(row);
+	});
+	return result;
+}
+
+const TREE_PREPARE = (task_of) => (rows, frm) => with_task_tree(rows, frm, task_of);
+
 function ensure_plate_titles(frm) {
 	const missing = new Set();
 	PLATE_TABLES.forEach((table) => {
@@ -395,6 +439,7 @@ const TABLE_HTML_LAYOUTS = {
 		groups: ["", "", "", "", "", "", "", "Executed Works Qty", "Executed Works Qty", "Previous Executed", "To Date Executed", "To Date Executed", "%age", "%age", "Remark"],
 		columns: ["S.No.", "Pay Item", "Activity Description", "Unit", "Contract Qty (A)", "Revised Qty (B)", "Planned (C)", "Executed (D)", "% of Accomplishment (E=D/C)", "Previous Executed Qty (F)", "To Date Executed Qty (G=D+F)", "%age (H=G/A)", "% of Planned", "% of Contract", "Remark"],
 		fields: ["@index", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "revised_qty", "planned_qty", "executed_qty", "accomplishment_pct", "previous_executed_qty", "to_date_executed_qty", "to_date_pct", "planned_variance_pct", "contract_variance_pct", "remarks"],
+		prepare: TREE_PREPARE((row) => row.task),
 	},
 	structure_income_html: {
 		title: "Structure Income",
@@ -402,6 +447,7 @@ const TABLE_HTML_LAYOUTS = {
 		groups: ["", "", "", "", "", "", "", "Revenue", "Manpower Used (Control)", "Manpower Used (Control)", "Material Used (Control)", "Material Used (Control)", ""],
 		columns: ["S.No.", "Pay Item", "Activity Description", "Unit", "Contract Qty", "Rate", "Executed Qty", "Revenue Amount", "Manpower (Control)", "Qty", "Material (Control)", "Qty", "Remark"],
 		fields: ["@index", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "rate", "executed_qty", "amount", "manpower", "manpower_qty", "material", "material_qty", "remarks"],
+		prepare: TREE_PREPARE((row) => row.task),
 	},
 	machinery_evaluation_html: {
 		title: "Work Evaluation",
@@ -440,6 +486,7 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_structure_income_sub",
 		columns: ["S.No.", "Subcontractor", "Pay Item", "Activity Description", "Unit", "Contract Qty", "Rate", "Executed Qty", "Revenue Amount", "Manpower (Control)", "Qty", "Material (Control)", "Qty", "Remark"],
 		fields: ["@index", "subcontractor", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "rate", "executed_qty", "amount", "manpower", "manpower_qty", "material", "material_qty", "remarks"],
+		prepare: TREE_PREPARE((row) => row.task),
 	},
 	oid_html: {
 		title: "OID",
@@ -471,7 +518,8 @@ const TABLE_HTML_LAYOUTS = {
 		table: "detail_revenue",
 		groups: ["", "", "", "", "", "", "", "", "Previous", "This Period", "This Period", "This Period", "To Date", "Previous Amount", "This Period", "This Period", "To Date"],
 		columns: ["Bill No", "Item No", "Item Description", "Weight (%)", "Unit", "Contract Quantity", "Rate Per Unit", "Contract Amount", "Previous Executed Qty", "This Period Planned Qty", "This Period Executed Qty", "% of Accomplishment", "To Date Executed Qty", "Previous Executed Amount", "This Period Planned Amount", "This Period Executed Amount", "To Date Executed Amount"],
-		fields: ["bill_no", { text: true, compute: (row, frm, index) => task_item_no(frm, row.pay_item) || String(index + 1) }, "activity", "revenue_share_pct", "uom", "contract_qty", "rate", "contract_amount", "previous_qty", "current_planned_qty", "current_executed_qty", { compute: (row) => pct(row.current_executed_qty, row.current_planned_qty) }, "to_date_qty", "previous_amount", { compute: (row) => flt(row.current_planned_qty) * flt(row.rate) }, "current_amount", "to_date_amount"],
+		fields: ["bill_no", { text: true, compute: (row, frm, index) => task_item_no(frm, row.pay_item) || String(row.__seq || index + 1) }, "activity", "revenue_share_pct", "uom", "contract_qty", "rate", "contract_amount", "previous_qty", "current_planned_qty", "current_executed_qty", { compute: (row) => pct(row.current_executed_qty, row.current_planned_qty) }, "to_date_qty", "previous_amount", { compute: (row) => flt(row.current_planned_qty) * flt(row.rate) }, "current_amount", "to_date_amount"],
+		prepare: TREE_PREPARE((row) => row.pay_item),
 	},
 	equipment_html: {
 		title: "Daily Machinery Expense",
@@ -4054,7 +4102,10 @@ function table_row_html(layout, row, index, frm, merge_info) {
 		/^Total/.test(String(row.description || ""));
 	if (is_section) {
 		const label = row.s_no ? `${row.s_no} ${row.description || ""}` : row.description || "";
-		return `<tr><td colspan="${values.length}" style="background:#e8eef5;font-weight:600;border:1px solid #d1d8dd">${esc(
+		// Task tree headings: deeper groups are indented and lighter.
+		const level = cint(row.level);
+		const background = ["#dbe5f1", "#e8eef5", "#f1f5f9"][Math.min(level, 2)];
+		return `<tr><td colspan="${values.length}" style="background:${background};font-weight:600;border:1px solid #d1d8dd;padding:2px 4px 2px ${4 + level * 16}px">${esc(
 			label
 		)}</td></tr>`;
 	}
@@ -4072,7 +4123,7 @@ function table_row_html(layout, row, index, frm, merge_info) {
 }
 
 function layout_cell_value(field, row, index, frm, field_index) {
-	if (field === "@index") return is_evaluation_total_row(row) ? "" : String(index + 1);
+	if (field === "@index") return is_evaluation_total_row(row) ? "" : String(row.__seq || index + 1);
 	if (typeof field === "string") return row[field];
 	if (field && typeof field === "object") {
 		if (row.__computed && Object.prototype.hasOwnProperty.call(row.__computed, field_index)) {
