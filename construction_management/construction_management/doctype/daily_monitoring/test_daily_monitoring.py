@@ -54,6 +54,7 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	_run_calculations,
 	get_daily_costs,
 	get_daily_seed,
+	get_task_groups,
 	get_task_options,
 	_calculate_rcp_production,
 	_calculate_rcp_row,
@@ -1177,6 +1178,12 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual([g["subject"] for g in options[t3]["path"]], ["Road Works", "Earthworks"])
 		self.assertEqual([g["subject"] for g in options[t1]["path"]], ["Road Works"])
 		self.assertLess(options[t1]["lft"], options[t3]["lft"])
+		# Every group comes as a heading, also one with no pay item under it.
+		empty = task("Empty Section", road, group=1)
+		groups = {g["name"]: g for g in get_task_groups(project.name)}
+		self.assertEqual(set(groups), {road, structure, sub, empty})
+		self.assertEqual([g["subject"] for g in groups[empty]["path"]], ["Road Works"])
+		self.assertEqual((groups[road]["structure"], groups[structure]["structure"]), (0, 1))
 
 	def test_previous_equipment_and_material_listed(self):
 		last = {

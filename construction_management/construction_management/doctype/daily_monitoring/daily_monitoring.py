@@ -267,6 +267,28 @@ def get_task_options(project=None, group="other"):
 	return options
 
 
+@frappe.whitelist()
+def get_task_groups(project=None):
+	"""The project's group tasks (bills / sections) in BOQ order, with their own group path, so the
+	HTML tables can show every heading of the tree, also a group that has no pay item under it."""
+	if not project:
+		return []
+	cache = _task_cache(project)
+	groups = [row for row in cache.values() if row.is_group]
+	groups.sort(key=lambda row: cint(row.lft))
+	return [
+		{
+			"name": row.name,
+			"subject": row.subject or row.name,
+			"pay_item_no": row.custom_pay_item_no or "",
+			"lft": cint(row.lft),
+			"path": _task_path(row.name, cache),
+			"structure": 1 if _is_structure_task(row.name, cache) else 0,
+		}
+		for row in groups
+	]
+
+
 def _validate_task_groups(doc):
 	if not doc.project:
 		return

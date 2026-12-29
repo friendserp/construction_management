@@ -6,6 +6,7 @@ const NS =
 	"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring";
 
 const taskOptionCache = {};
+const taskGroupCache = {};
 const SUB_INCOME_SOURCE = "sub_work_evaluation";
 
 // Equipment is stored as the Equipment Master record (e.g. HMBD-0001) but always shown by
@@ -94,7 +95,9 @@ const TASK_ITEM_NO_FIELD = { text: true, compute: (row, frm) => task_item_no(frm
 
 // Pay item tables show the BOQ tree: rows in BOQ (lft) order, with a heading row for every
 // bill / section group above them (indented by level). S.No. counts only the pay items.
-function with_task_tree(rows, frm, task_of) {
+// With List All Pay Items every group of the table's part of the tree (scope "other" or
+// "structure"; none = all) gets its heading, also one with no pay item under it.
+function with_task_tree(rows, frm, task_of, scope) {
 	const options = {};
 	(taskOptionCache[frm && frm.doc && frm.doc.project] || []).forEach((option) => {
 		options[option.name] = option;
@@ -108,11 +111,19 @@ function with_task_tree(rows, frm, task_of) {
 		if (option) last_lft = option.lft;
 		return { row, option, lft: option ? option.lft : last_lft, position };
 	});
+	if (cint(frm.doc.list_all_pay_items)) {
+		(taskGroupCache[frm.doc.project] || []).forEach((group) => {
+			if (scope === "structure" && !group.structure) return;
+			if (scope === "other" && group.structure) return;
+			const path = [...(group.path || []), group];
+			keyed.push({ heading: true, option: { path }, lft: group.lft, position: -1 });
+		});
+	}
 	keyed.sort((a, b) => a.lft - b.lft || a.position - b.position);
 	const result = [];
 	let current = [];
 	let seq = 0;
-	keyed.forEach(({ row, option }) => {
+	keyed.forEach(({ row, option, heading }) => {
 		if (option) {
 			const path = option.path || [];
 			let same = 0;
@@ -127,6 +138,7 @@ function with_task_tree(rows, frm, task_of) {
 			}
 			current = path;
 		}
+		if (heading) return;
 		seq += 1;
 		row.__seq = seq;
 		result.push(row);
@@ -134,7 +146,7 @@ function with_task_tree(rows, frm, task_of) {
 	return result;
 }
 
-const TREE_PREPARE = (task_of) => (rows, frm) => with_task_tree(rows, frm, task_of);
+const TREE_PREPARE = (task_of, scope) => (rows, frm) => with_task_tree(rows, frm, task_of, scope);
 
 function ensure_plate_titles(frm) {
 	const missing = new Set();
@@ -439,7 +451,7 @@ const TABLE_HTML_LAYOUTS = {
 		groups: ["", "", "", "", "", "", "", "Executed Works Qty", "Executed Works Qty", "Previous Executed", "To Date Executed", "To Date Executed", "%age", "%age", "Remark"],
 		columns: ["S.No.", "Pay Item", "Activity Description", "Unit", "Contract Qty (A)", "Revised Qty (B)", "Planned (C)", "Executed (D)", "% of Accomplishment (E=D/C)", "Previous Executed Qty (F)", "To Date Executed Qty (G=D+F)", "%age (H=G/A)", "% of Planned", "% of Contract", "Remark"],
 		fields: ["@index", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "revised_qty", "planned_qty", "executed_qty", "accomplishment_pct", "previous_executed_qty", "to_date_executed_qty", "to_date_pct", "planned_variance_pct", "contract_variance_pct", "remarks"],
-		prepare: TREE_PREPARE((row) => row.task),
+		prepare: TREE_PREPARE((row) => row.task, "other"),
 	},
 	structure_income_html: {
 		title: "Structure Income",
@@ -447,7 +459,7 @@ const TABLE_HTML_LAYOUTS = {
 		groups: ["", "", "", "", "", "", "", "Revenue", "Manpower Used (Control)", "Manpower Used (Control)", "Material Used (Control)", "Material Used (Control)", ""],
 		columns: ["S.No.", "Pay Item", "Activity Description", "Unit", "Contract Qty", "Rate", "Executed Qty", "Revenue Amount", "Manpower (Control)", "Qty", "Material (Control)", "Qty", "Remark"],
 		fields: ["@index", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "rate", "executed_qty", "amount", "manpower", "manpower_qty", "material", "material_qty", "remarks"],
-		prepare: TREE_PREPARE((row) => row.task),
+		prepare: TREE_PREPARE((row) => row.task, "structure"),
 	},
 	machinery_evaluation_html: {
 		title: "Work Evaluation",
@@ -486,7 +498,7 @@ const TABLE_HTML_LAYOUTS = {
 		table: "daily_structure_income_sub",
 		columns: ["S.No.", "Subcontractor", "Pay Item", "Activity Description", "Unit", "Contract Qty", "Rate", "Executed Qty", "Revenue Amount", "Manpower (Control)", "Qty", "Material (Control)", "Qty", "Remark"],
 		fields: ["@index", "subcontractor", TASK_ITEM_NO_FIELD, "activity", "uom", "contract_qty", "rate", "executed_qty", "amount", "manpower", "manpower_qty", "material", "material_qty", "remarks"],
-		prepare: TREE_PREPARE((row) => row.task),
+		prepare: TREE_PREPARE((row) => row.task, "structure"),
 	},
 	oid_html: {
 		title: "OID",
@@ -726,6 +738,15 @@ function load_task_options(frm, force = false) {
 			taskOptionCache[frm.doc.project] = r.message || [];
 			set_task_link_queries(frm);
 			if (frm.doc) render_table_html(frm);
+		},
+	});
+	const project = frm.doc.project;
+	frappe.call({
+		method: `${NS}.get_task_groups`,
+		args: { project },
+		callback: (r) => {
+			taskGroupCache[project] = r.message || [];
+			if (frm.doc && frm.doc.project === project) render_table_html(frm);
 		},
 	});
 }
