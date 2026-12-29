@@ -68,6 +68,15 @@ CHILD_FIELDS = {
 
 
 class DailyMonitoring(Document):
+	def onload(self):
+		# A draft opens with its per-bill tables rebuilt from the current task tree, so a report
+		# saved before a BOQ / bill change shows every bill without saving it again.
+		if self.docstatus == 0 and not self.is_new():
+			try:
+				_refresh_bill_tables(self)
+			except Exception:
+				frappe.log_error(title="Daily Monitoring: refresh bill tables on load")
+
 	def validate(self):
 		self._set_day_of_week()
 		self._validate_dates()
@@ -2469,6 +2478,29 @@ def _build_income_expense_summary(doc):
 		}
 	)
 	_set_child_rows(doc, "income_expense_summary", INCOME_SUMMARY_TABLE, rows)
+
+
+def _refresh_bill_tables(doc):
+	"""Re-key Detail Revenue to the bills of the task tree and rebuild Income Expense Summary,
+	Payment vs Accomplishment and Plan vs Accomplishment (nothing is saved)."""
+	progress = {row.name: row for row in doc.get("daily_progress") or []}
+	structure = {row.name for row in doc.get("daily_structure_income") or []}
+	bills = _task_bills(
+		[row.get("pay_item") for row in doc.get("detail_revenue") or []]
+		+ [row.task for row in progress.values()]
+	)
+	for row in progress.values():
+		bill = bills.get(row.task)
+		if bill:
+			row.bill_no = bill.bill_no
+	for row in doc.get("detail_revenue") or []:
+		if row.get("source_row") in progress or row.get("source_row") in structure:
+			bill = bills.get(row.get("pay_item"))
+			if bill:
+				row.bill_no = bill.bill_no
+	_build_income_expense_summary(doc)
+	_build_payment_vs_accomplishment(doc)
+	_build_plan_vs_accomplishment(doc)
 
 
 def _ipc_certified_by_bill(doc):
