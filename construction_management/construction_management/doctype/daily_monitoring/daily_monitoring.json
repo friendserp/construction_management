@@ -31,6 +31,17 @@
   "operational_plan",
   "monthly_plan",
   "weekly_plan",
+  "section_break_time",
+  "commencement_date",
+  "completion_date",
+  "column_break_time_1",
+  "original_duration_days",
+  "time_extension_days",
+  "revised_duration_days",
+  "column_break_time_2",
+  "elapsed_days",
+  "remaining_days",
+  "time_elapsed_pct",
   "section_break_site",
   "weather",
   "temperature",
@@ -46,6 +57,28 @@
   "site_condition",
   "remarks",
   "attachment",
+  "project_detail_tab",
+  "project_detail_html",
+  "plan_tab",
+  "plan_section",
+  "plan_html",
+  "plan_vs_accomplishment",
+  "payment_tab",
+  "payment_section",
+  "payment_html",
+  "payment_vs_accomplishment",
+  "income_summary_tab",
+  "income_summary_section",
+  "income_summary_html",
+  "income_expense_summary",
+  "detail_expense_tab",
+  "detail_expense_section",
+  "detail_expense_html",
+  "detail_expense",
+  "detail_revenue_tab",
+  "detail_revenue_section",
+  "detail_revenue_html",
+  "detail_revenue",
   "machinery_evaluation_tab",
   "machinery_evaluation_section",
   "machinery_evaluation_html",
@@ -54,25 +87,22 @@
   "sub_work_evaluation_section",
   "sub_work_evaluation_html",
   "daily_sub_work_evaluation",
-  "structure_income_tab",
-  "structure_income_section",
-  "structure_income_html",
-  "daily_structure_income",
-  "structure_income_sub_section",
-  "structure_income_sub_html",
-  "daily_structure_income_sub",
+  "dr_summary_tab",
+  "dr_summary_section",
+  "dr_total_operating_hr",
+  "dr_average_efficiency_pct",
+  "dr_material_utilization_pct",
+  "dr_manpower_utilization_pct",
+  "dr_total_income",
+  "dr_total_expense",
+  "dr_total_profit",
+  "dr_profit_pct",
+  "dr_summary_html",
+  "amended_from",
   "oid_tab",
   "oid_section",
   "oid_html",
   "daily_oid",
-  "progress_tab",
-  "progress_section",
-  "progress_html",
-  "daily_progress",
-  "detail_revenue_tab",
-  "detail_revenue_section",
-  "detail_revenue_html",
-  "detail_revenue",
   "equipment_tab",
   "equipment_section",
   "equipment_html",
@@ -82,22 +112,41 @@
   "fuel_evaluation_html",
   "fuel_html",
   "daily_fuel",
+  "subcontract_tab",
+  "subcontract_section",
+  "subcontract_html",
+  "daily_subcontract",
   "manpower_tab",
   "manpower_section",
   "manpower_html",
   "daily_manpower",
-  "indirect_manpower_tab",
-  "indirect_manpower_html",
-  "direct_manpower_tab",
-  "direct_manpower_html",
-  "material_tab",
-  "material_section",
-  "material_html",
-  "daily_material",
   "service_tab",
   "service_section",
   "service_html",
   "daily_service",
+  "material_tab",
+  "material_section",
+  "material_html",
+  "daily_material",
+  "direct_manpower_tab",
+  "direct_manpower_html",
+  "indirect_manpower_tab",
+  "indirect_manpower_html",
+  "progress_tab",
+  "progress_section",
+  "progress_html",
+  "daily_progress",
+  "structure_income_tab",
+  "structure_income_section",
+  "structure_income_html",
+  "daily_structure_income",
+  "structure_income_sub_section",
+  "structure_income_sub_html",
+  "daily_structure_income_sub",
+  "sub_expense_tab",
+  "sub_expense_section",
+  "sub_expense_html",
+  "daily_sub_expense",
   "sub_income_tab",
   "sub_income_section",
   "sub_income_html",
@@ -106,30 +155,6 @@
   "st_sub_expense_section",
   "st_sub_expense_html",
   "daily_st_sub_expense",
-  "sub_expense_tab",
-  "sub_expense_section",
-  "sub_expense_html",
-  "daily_sub_expense",
-  "subcontract_tab",
-  "subcontract_section",
-  "subcontract_html",
-  "daily_subcontract",
-  "detail_expense_tab",
-  "detail_expense_section",
-  "detail_expense_html",
-  "detail_expense",
-  "income_summary_tab",
-  "income_summary_section",
-  "income_summary_html",
-  "income_expense_summary",
-  "payment_tab",
-  "payment_section",
-  "payment_html",
-  "payment_vs_accomplishment",
-  "plan_tab",
-  "plan_section",
-  "plan_html",
-  "plan_vs_accomplishment",
   "rcp_tab",
   "rcp_section",
   "rcp_production_html",
@@ -176,19 +201,7 @@
   "total_service_cost",
   "total_subcontract_cost",
   "total_cost",
-  "summary_html",
-  "dr_summary_tab",
-  "dr_summary_section",
-  "dr_total_operating_hr",
-  "dr_average_efficiency_pct",
-  "dr_material_utilization_pct",
-  "dr_manpower_utilization_pct",
-  "dr_total_income",
-  "dr_total_expense",
-  "dr_total_profit",
-  "dr_profit_pct",
-  "dr_summary_html",
-  "amended_from"
+  "summary_html"
  ],
  "fields": [
   {
@@ -347,6 +360,68 @@
    "options": "Weekly Plan"
   },
   {
+   "fieldname": "section_break_time",
+   "fieldtype": "Section Break",
+   "label": "Time Status",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "commencement_date",
+   "fieldtype": "Date",
+   "label": "Commencement Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "completion_date",
+   "fieldtype": "Date",
+   "label": "Completion Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_time_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "original_duration_days",
+   "fieldtype": "Int",
+   "label": "Original Contract Duration (Cal. Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "time_extension_days",
+   "fieldtype": "Int",
+   "label": "Time Extension Approved (Cal. Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "revised_duration_days",
+   "fieldtype": "Int",
+   "label": "Revised Contract Duration (Cal. Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_time_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "elapsed_days",
+   "fieldtype": "Int",
+   "label": "Elapsed (Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remaining_days",
+   "fieldtype": "Int",
+   "label": "Remaining (Days)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "time_elapsed_pct",
+   "fieldtype": "Percent",
+   "label": "% of Time Elapsed",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_site",
    "fieldtype": "Section Break",
    "label": "Site and Sign-off"
@@ -430,6 +505,434 @@
    "label": "Attachment"
   },
   {
+   "fieldname": "project_detail_tab",
+   "fieldtype": "Tab Break",
+   "label": "Project Detail"
+  },
+  {
+   "fieldname": "project_detail_html",
+   "fieldtype": "HTML",
+   "label": "Project Detail Layout"
+  },
+  {
+   "fieldname": "plan_tab",
+   "fieldtype": "Tab Break",
+   "label": "Plan vs Accomplishment"
+  },
+  {
+   "fieldname": "plan_section",
+   "fieldtype": "Section Break",
+   "label": "Plan, actual, expense and price adjustment"
+  },
+  {
+   "fieldname": "plan_html",
+   "fieldtype": "HTML",
+   "label": "Plan Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "plan_vs_accomplishment",
+   "fieldtype": "Table",
+   "label": "Plan vs Accomplishment",
+   "options": "Daily Monitoring Plan vs Accomplishment"
+  },
+  {
+   "fieldname": "payment_tab",
+   "fieldtype": "Tab Break",
+   "label": "Payment vs Accomplishment"
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Certified payment is manual; executed values are fetched"
+  },
+  {
+   "fieldname": "payment_html",
+   "fieldtype": "HTML",
+   "label": "Payment Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_vs_accomplishment",
+   "fieldtype": "Table",
+   "label": "Payment vs Accomplishment",
+   "options": "Daily Monitoring Payment vs Accomplishment"
+  },
+  {
+   "fieldname": "income_summary_tab",
+   "fieldtype": "Tab Break",
+   "label": "Income Expense Summary"
+  },
+  {
+   "fieldname": "income_summary_section",
+   "fieldtype": "Section Break",
+   "label": "Income executed vs Expense executed"
+  },
+  {
+   "fieldname": "income_summary_html",
+   "fieldtype": "HTML",
+   "label": "Income Expense Summary Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "income_expense_summary",
+   "fieldtype": "Table",
+   "label": "Income Expense Summary",
+   "options": "Daily Monitoring Income Expense Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "detail_expense_tab",
+   "fieldtype": "Tab Break",
+   "label": "Detail Expense"
+  },
+  {
+   "fieldname": "detail_expense_section",
+   "fieldtype": "Section Break",
+   "label": "Auto from all expense tabs"
+  },
+  {
+   "fieldname": "detail_expense_html",
+   "fieldtype": "HTML",
+   "label": "Detail Expense Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "detail_expense",
+   "fieldtype": "Table",
+   "label": "Detail Expense",
+   "options": "Daily Monitoring Detail Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "detail_revenue_tab",
+   "fieldtype": "Tab Break",
+   "label": "Detail Revenue"
+  },
+  {
+   "fieldname": "detail_revenue_section",
+   "fieldtype": "Section Break",
+   "label": "Auto from Physical P.Report"
+  },
+  {
+   "fieldname": "detail_revenue_html",
+   "fieldtype": "HTML",
+   "label": "Detail Revenue Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "detail_revenue",
+   "fieldtype": "Table",
+   "label": "Detail Revenue",
+   "options": "Daily Monitoring Detail Revenue",
+   "read_only": 1
+  },
+  {
+   "fieldname": "machinery_evaluation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Work Evaluation"
+  },
+  {
+   "fieldname": "machinery_evaluation_section",
+   "fieldtype": "Section Break",
+   "label": "Work Evaluation - machinery hours and output"
+  },
+  {
+   "fieldname": "machinery_evaluation_html",
+   "fieldtype": "HTML",
+   "label": "Work Evaluation Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_machinery_evaluation",
+   "fieldtype": "Table",
+   "label": "Work Evaluation",
+   "options": "Daily Monitoring Machinery Evaluation"
+  },
+  {
+   "fieldname": "sub_work_evaluation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Work Evaluation - Subcontractor"
+  },
+  {
+   "fieldname": "sub_work_evaluation_section",
+   "fieldtype": "Section Break",
+   "label": "Subcontractor work evaluation - manual price share"
+  },
+  {
+   "fieldname": "sub_work_evaluation_html",
+   "fieldtype": "HTML",
+   "label": "Subcontractor Work Evaluation Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_sub_work_evaluation",
+   "fieldtype": "Table",
+   "label": "Subcontractor Work Evaluation",
+   "options": "Daily Monitoring Sub Work Evaluation"
+  },
+  {
+   "fieldname": "dr_summary_tab",
+   "fieldtype": "Tab Break",
+   "label": "DR Summary"
+  },
+  {
+   "fieldname": "dr_summary_section",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
+  {
+   "fieldname": "dr_total_operating_hr",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Total Operating Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_average_efficiency_pct",
+   "fieldtype": "Percent",
+   "hidden": 1,
+   "label": "Average Efficiency %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_material_utilization_pct",
+   "fieldtype": "Percent",
+   "hidden": 1,
+   "label": "Material Utilization %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_manpower_utilization_pct",
+   "fieldtype": "Percent",
+   "hidden": 1,
+   "label": "Manpower Utilization %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_total_income",
+   "fieldtype": "Currency",
+   "hidden": 1,
+   "label": "DR Total Income",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_total_expense",
+   "fieldtype": "Currency",
+   "hidden": 1,
+   "label": "DR Total Expense",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_total_profit",
+   "fieldtype": "Currency",
+   "hidden": 1,
+   "label": "DR Total Profit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_profit_pct",
+   "fieldtype": "Percent",
+   "hidden": 1,
+   "label": "DR Profit %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dr_summary_html",
+   "fieldtype": "HTML",
+   "label": "DR Summary Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Daily Monitoring",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "oid_tab",
+   "fieldtype": "Tab Break",
+   "label": "OID"
+  },
+  {
+   "fieldname": "oid_section",
+   "fieldtype": "Section Break",
+   "label": "OID - own equipment operating/idle/down hours from Work Evaluation"
+  },
+  {
+   "fieldname": "oid_html",
+   "fieldtype": "HTML",
+   "label": "OID Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_oid",
+   "fieldtype": "Table",
+   "label": "OID",
+   "options": "Daily Monitoring OID"
+  },
+  {
+   "fieldname": "equipment_tab",
+   "fieldtype": "Tab Break",
+   "label": "Equipment Expense"
+  },
+  {
+   "fieldname": "equipment_section",
+   "fieldtype": "Section Break",
+   "label": "Equipment Exp. - manual hours and rates"
+  },
+  {
+   "fieldname": "equipment_html",
+   "fieldtype": "HTML",
+   "label": "Equipment Expense Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_equipment",
+   "fieldtype": "Table",
+   "label": "Equipment Expense",
+   "options": "Daily Monitoring Equipment"
+  },
+  {
+   "fieldname": "fuel_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fuel Expense"
+  },
+  {
+   "fieldname": "fuel_section",
+   "fieldtype": "Section Break",
+   "label": "Fuel. Exp. - manual readings and fuel qty"
+  },
+  {
+   "fieldname": "fuel_evaluation_html",
+   "fieldtype": "HTML",
+   "label": "Fuel Evaluation Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fuel_html",
+   "fieldtype": "HTML",
+   "label": "Fuel Expense Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_fuel",
+   "fieldtype": "Table",
+   "label": "Fuel Expense",
+   "options": "Daily Monitoring Fuel"
+  },
+  {
+   "fieldname": "subcontract_tab",
+   "fieldtype": "Tab Break",
+   "label": "Subcontract Expense"
+  },
+  {
+   "fieldname": "subcontract_section",
+   "fieldtype": "Section Break",
+   "label": "Manual subcontract costs"
+  },
+  {
+   "fieldname": "subcontract_html",
+   "fieldtype": "HTML",
+   "label": "Subcontract Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_subcontract",
+   "fieldtype": "Table",
+   "label": "Subcontract Expense",
+   "options": "Daily Monitoring Subcontract Expense"
+  },
+  {
+   "fieldname": "manpower_tab",
+   "fieldtype": "Tab Break",
+   "label": "Manpower Cost"
+  },
+  {
+   "fieldname": "manpower_section",
+   "fieldtype": "Section Break",
+   "hide_border": 1
+  },
+  {
+   "fieldname": "manpower_html",
+   "fieldtype": "HTML",
+   "label": "Manpower Cost Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_manpower",
+   "fieldtype": "Table",
+   "label": "Manpower Cost",
+   "options": "Daily Monitoring Manpower"
+  },
+  {
+   "fieldname": "service_tab",
+   "fieldtype": "Tab Break",
+   "label": "Service & Other Costs"
+  },
+  {
+   "fieldname": "service_section",
+   "fieldtype": "Section Break",
+   "label": "Manual service and indirect costs"
+  },
+  {
+   "fieldname": "service_html",
+   "fieldtype": "HTML",
+   "label": "Service Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_service",
+   "fieldtype": "Table",
+   "label": "Service & Other Costs",
+   "options": "Daily Monitoring Service"
+  },
+  {
+   "fieldname": "material_tab",
+   "fieldtype": "Tab Break",
+   "label": "Material Cost"
+  },
+  {
+   "fieldname": "material_section",
+   "fieldtype": "Section Break",
+   "label": "Material cost report - manual stock movement"
+  },
+  {
+   "fieldname": "material_html",
+   "fieldtype": "HTML",
+   "label": "Material Cost Layout",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_material",
+   "fieldtype": "Table",
+   "label": "Material Cost",
+   "options": "Daily Monitoring Material"
+  },
+  {
+   "fieldname": "direct_manpower_tab",
+   "fieldtype": "Tab Break",
+   "label": "Direct Manpower"
+  },
+  {
+   "fieldname": "direct_manpower_html",
+   "fieldtype": "HTML",
+   "label": "Direct Manpower"
+  },
+  {
+   "fieldname": "indirect_manpower_tab",
+   "fieldtype": "Tab Break",
+   "label": "Indirect Manpower"
+  },
+  {
+   "fieldname": "indirect_manpower_html",
+   "fieldtype": "HTML",
+   "label": "Indirect Manpower"
+  },
+  {
    "fieldname": "progress_tab",
    "fieldtype": "Tab Break",
    "label": "Physical Progress"
@@ -491,229 +994,26 @@
    "options": "Daily Monitoring Structure Income Sub"
   },
   {
-   "fieldname": "machinery_evaluation_tab",
+   "fieldname": "sub_expense_tab",
    "fieldtype": "Tab Break",
-   "label": "Work Evaluation"
+   "label": "Sub Expense"
   },
   {
-   "fieldname": "machinery_evaluation_section",
+   "fieldname": "sub_expense_section",
    "fieldtype": "Section Break",
-   "label": "Work Evaluation - machinery hours and output"
+   "label": "Sub Expense - subcontractor expense and fuel deduction"
   },
   {
-   "fieldname": "machinery_evaluation_html",
+   "fieldname": "sub_expense_html",
    "fieldtype": "HTML",
-   "label": "Work Evaluation Layout",
+   "label": "Sub Expense Layout",
    "read_only": 1
   },
   {
-   "fieldname": "daily_machinery_evaluation",
+   "fieldname": "daily_sub_expense",
    "fieldtype": "Table",
-   "label": "Work Evaluation",
-   "options": "Daily Monitoring Machinery Evaluation"
-  },
-  {
-   "fieldname": "sub_work_evaluation_tab",
-   "fieldtype": "Tab Break",
-   "label": "Work Evaluation - Subcontractor"
-  },
-  {
-   "fieldname": "sub_work_evaluation_section",
-   "fieldtype": "Section Break",
-   "label": "Subcontractor work evaluation - manual price share"
-  },
-  {
-   "fieldname": "sub_work_evaluation_html",
-   "fieldtype": "HTML",
-   "label": "Subcontractor Work Evaluation Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_sub_work_evaluation",
-   "fieldtype": "Table",
-   "label": "Subcontractor Work Evaluation",
-   "options": "Daily Monitoring Sub Work Evaluation"
-  },
-  {
-   "fieldname": "oid_tab",
-   "fieldtype": "Tab Break",
-   "label": "OID"
-  },
-  {
-   "fieldname": "oid_section",
-   "fieldtype": "Section Break",
-   "label": "OID - own equipment operating/idle/down hours from Work Evaluation"
-  },
-  {
-   "fieldname": "oid_html",
-   "fieldtype": "HTML",
-   "label": "OID Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_oid",
-   "fieldtype": "Table",
-   "label": "OID",
-   "options": "Daily Monitoring OID"
-  },
-  {
-   "fieldname": "detail_revenue_tab",
-   "fieldtype": "Tab Break",
-   "label": "Detail Revenue"
-  },
-  {
-   "fieldname": "detail_revenue_section",
-   "fieldtype": "Section Break",
-   "label": "Auto from Physical P.Report"
-  },
-  {
-   "fieldname": "detail_revenue_html",
-   "fieldtype": "HTML",
-   "label": "Detail Revenue Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "detail_revenue",
-   "fieldtype": "Table",
-   "label": "Detail Revenue",
-   "options": "Daily Monitoring Detail Revenue",
-   "read_only": 1
-  },
-  {
-   "fieldname": "equipment_tab",
-   "fieldtype": "Tab Break",
-   "label": "Equipment Expense"
-  },
-  {
-   "fieldname": "equipment_section",
-   "fieldtype": "Section Break",
-   "label": "Equipment Exp. - manual hours and rates"
-  },
-  {
-   "fieldname": "equipment_html",
-   "fieldtype": "HTML",
-   "label": "Equipment Expense Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_equipment",
-   "fieldtype": "Table",
-   "label": "Equipment Expense",
-   "options": "Daily Monitoring Equipment"
-  },
-  {
-   "fieldname": "fuel_tab",
-   "fieldtype": "Tab Break",
-   "label": "Fuel Expense"
-  },
-  {
-   "fieldname": "fuel_section",
-   "fieldtype": "Section Break",
-   "label": "Fuel. Exp. - manual readings and fuel qty"
-  },
-  {
-   "fieldname": "fuel_evaluation_html",
-   "fieldtype": "HTML",
-   "label": "Fuel Evaluation Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "fuel_html",
-   "fieldtype": "HTML",
-   "label": "Fuel Expense Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_fuel",
-   "fieldtype": "Table",
-   "label": "Fuel Expense",
-   "options": "Daily Monitoring Fuel"
-  },
-  {
-   "fieldname": "manpower_tab",
-   "fieldtype": "Tab Break",
-   "label": "Manpower Cost"
-  },
-  {
-   "fieldname": "manpower_section",
-   "fieldtype": "Section Break",
-   "hide_border": 1
-  },
-  {
-   "fieldname": "manpower_html",
-   "fieldtype": "HTML",
-   "label": "Manpower Cost Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_manpower",
-   "fieldtype": "Table",
-   "label": "Manpower Cost",
-   "options": "Daily Monitoring Manpower"
-  },
-  {
-   "fieldname": "indirect_manpower_tab",
-   "fieldtype": "Tab Break",
-   "label": "Indirect Manpower"
-  },
-  {
-   "fieldname": "indirect_manpower_html",
-   "fieldtype": "HTML",
-   "label": "Indirect Manpower"
-  },
-  {
-   "fieldname": "direct_manpower_tab",
-   "fieldtype": "Tab Break",
-   "label": "Direct Manpower"
-  },
-  {
-   "fieldname": "direct_manpower_html",
-   "fieldtype": "HTML",
-   "label": "Direct Manpower"
-  },
-  {
-   "fieldname": "material_tab",
-   "fieldtype": "Tab Break",
-   "label": "Material Cost"
-  },
-  {
-   "fieldname": "material_section",
-   "fieldtype": "Section Break",
-   "label": "Material cost report - manual stock movement"
-  },
-  {
-   "fieldname": "material_html",
-   "fieldtype": "HTML",
-   "label": "Material Cost Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_material",
-   "fieldtype": "Table",
-   "label": "Material Cost",
-   "options": "Daily Monitoring Material"
-  },
-  {
-   "fieldname": "service_tab",
-   "fieldtype": "Tab Break",
-   "label": "Service & Other Costs"
-  },
-  {
-   "fieldname": "service_section",
-   "fieldtype": "Section Break",
-   "label": "Manual service and indirect costs"
-  },
-  {
-   "fieldname": "service_html",
-   "fieldtype": "HTML",
-   "label": "Service Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_service",
-   "fieldtype": "Table",
-   "label": "Service & Other Costs",
-   "options": "Daily Monitoring Service"
+   "label": "Sub Expense",
+   "options": "Daily Monitoring Sub Expense"
   },
   {
    "fieldname": "sub_income_tab",
@@ -758,140 +1058,6 @@
    "fieldtype": "Table",
    "label": "St. Sub Expense",
    "options": "Daily Monitoring St Sub Expense"
-  },
-  {
-   "fieldname": "sub_expense_tab",
-   "fieldtype": "Tab Break",
-   "label": "Sub Expense"
-  },
-  {
-   "fieldname": "sub_expense_section",
-   "fieldtype": "Section Break",
-   "label": "Sub Expense - subcontractor expense and fuel deduction"
-  },
-  {
-   "fieldname": "sub_expense_html",
-   "fieldtype": "HTML",
-   "label": "Sub Expense Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_sub_expense",
-   "fieldtype": "Table",
-   "label": "Sub Expense",
-   "options": "Daily Monitoring Sub Expense"
-  },
-  {
-   "fieldname": "subcontract_tab",
-   "fieldtype": "Tab Break",
-   "label": "Subcontract Expense"
-  },
-  {
-   "fieldname": "subcontract_section",
-   "fieldtype": "Section Break",
-   "label": "Manual subcontract costs"
-  },
-  {
-   "fieldname": "subcontract_html",
-   "fieldtype": "HTML",
-   "label": "Subcontract Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "daily_subcontract",
-   "fieldtype": "Table",
-   "label": "Subcontract Expense",
-   "options": "Daily Monitoring Subcontract Expense"
-  },
-  {
-   "fieldname": "detail_expense_tab",
-   "fieldtype": "Tab Break",
-   "label": "Detail Expense"
-  },
-  {
-   "fieldname": "detail_expense_section",
-   "fieldtype": "Section Break",
-   "label": "Auto from all expense tabs"
-  },
-  {
-   "fieldname": "detail_expense_html",
-   "fieldtype": "HTML",
-   "label": "Detail Expense Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "detail_expense",
-   "fieldtype": "Table",
-   "label": "Detail Expense",
-   "options": "Daily Monitoring Detail Expense",
-   "read_only": 1
-  },
-  {
-   "fieldname": "income_summary_tab",
-   "fieldtype": "Tab Break",
-   "label": "Income Expense Summary"
-  },
-  {
-   "fieldname": "income_summary_section",
-   "fieldtype": "Section Break",
-   "label": "Income executed vs Expense executed"
-  },
-  {
-   "fieldname": "income_summary_html",
-   "fieldtype": "HTML",
-   "label": "Income Expense Summary Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "income_expense_summary",
-   "fieldtype": "Table",
-   "label": "Income Expense Summary",
-   "options": "Daily Monitoring Income Expense Summary",
-   "read_only": 1
-  },
-  {
-   "fieldname": "payment_tab",
-   "fieldtype": "Tab Break",
-   "label": "Payment vs Accomplishment"
-  },
-  {
-   "fieldname": "payment_section",
-   "fieldtype": "Section Break",
-   "label": "Certified payment is manual; executed values are fetched"
-  },
-  {
-   "fieldname": "payment_html",
-   "fieldtype": "HTML",
-   "label": "Payment Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "payment_vs_accomplishment",
-   "fieldtype": "Table",
-   "label": "Payment vs Accomplishment",
-   "options": "Daily Monitoring Payment vs Accomplishment"
-  },
-  {
-   "fieldname": "plan_tab",
-   "fieldtype": "Tab Break",
-   "label": "Plan vs Accomplishment"
-  },
-  {
-   "fieldname": "plan_section",
-   "fieldtype": "Section Break",
-   "label": "Plan, actual, expense and price adjustment"
-  },
-  {
-   "fieldname": "plan_html",
-   "fieldtype": "HTML",
-   "label": "Plan Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "plan_vs_accomplishment",
-   "fieldtype": "Table",
-   "label": "Plan vs Accomplishment",
-   "options": "Daily Monitoring Plan vs Accomplishment"
   },
   {
    "fieldname": "rcp_tab",
@@ -1160,94 +1326,13 @@
    "fieldname": "summary_html",
    "fieldtype": "HTML",
    "label": "Summary"
-  },
-  {
-   "fieldname": "dr_summary_tab",
-   "fieldtype": "Tab Break",
-   "label": "DR Summary"
-  },
-  {
-   "fieldname": "dr_summary_section",
-   "fieldtype": "Section Break",
-   "hide_border": 1
-  },
-  {
-   "fieldname": "dr_total_operating_hr",
-   "fieldtype": "Float",
-   "hidden": 1,
-   "label": "Total Operating Hours",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_average_efficiency_pct",
-   "fieldtype": "Percent",
-   "hidden": 1,
-   "label": "Average Efficiency %",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_material_utilization_pct",
-   "fieldtype": "Percent",
-   "hidden": 1,
-   "label": "Material Utilization %",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_manpower_utilization_pct",
-   "fieldtype": "Percent",
-   "hidden": 1,
-   "label": "Manpower Utilization %",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_total_income",
-   "fieldtype": "Currency",
-   "hidden": 1,
-   "label": "DR Total Income",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_total_expense",
-   "fieldtype": "Currency",
-   "hidden": 1,
-   "label": "DR Total Expense",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_total_profit",
-   "fieldtype": "Currency",
-   "hidden": 1,
-   "label": "DR Total Profit",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_profit_pct",
-   "fieldtype": "Percent",
-   "hidden": 1,
-   "label": "DR Profit %",
-   "read_only": 1
-  },
-  {
-   "fieldname": "dr_summary_html",
-   "fieldtype": "HTML",
-   "label": "DR Summary Layout",
-   "read_only": 1
-  },
-  {
-   "fieldname": "amended_from",
-   "fieldtype": "Link",
-   "label": "Amended From",
-   "no_copy": 1,
-   "options": "Daily Monitoring",
-   "print_hide": 1,
-   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "is_submittable": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-29 22:21:22.791980",
+ "modified": "2027-01-01 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Construction Management",
  "name": "Daily Monitoring",

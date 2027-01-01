@@ -36,6 +36,7 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	_build_physical_progress_from_machinery_evaluation,
 	executed_equivalent_qty,
 	_merge_cost_rows,
+	_build_sub_expense_from_sub_work_evaluation,
 	_build_sub_income_from_sub_work_evaluation,
 	_double_counted_tasks,
 	_project_row,
@@ -68,6 +69,9 @@ from construction_management.construction_management.doctype.daily_monitoring.da
 	_fill_all_pay_items,
 	_fill_fuel_defaults,
 	dr_summary_blocks,
+	render_project_detail,
+	sub_revenue_rate,
+	_set_time_status,
 )
 
 DM = "construction_management.construction_management.doctype.daily_monitoring.daily_monitoring"
@@ -119,6 +123,10 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual(row.duration_hr, 4.0)
 		self.assertEqual(row.operating_hr, 4.0)
 		self.assertEqual(row.amount, 960.0)
+		self.assertEqual(row.revenue_amount, 0.0)
+		row.revenue_rate = 95
+		_calculate_sub_work_evaluation_row(row)
+		self.assertEqual(row.revenue_amount, 1140.0)
 		self.assertEqual(row.expected_qty, 16.0)
 		self.assertEqual(row.expected_amount, 1280.0)
 		self.assertEqual(row.efficiency_pct, 75.0)
@@ -378,7 +386,8 @@ class TestDailyMonitoring(FrappeTestCase):
 		self.assertEqual(matched.source_row, "sub_work_evaluation")
 		generated = rows[("SUB-2", "Stone Hauling")]
 		self.assertEqual(generated.this_period_qty, 7.0)
-		self.assertEqual(generated.rate, 94.6)
+		# the subcontract rate is what we pay: the income rate is typed on Sub Income
+		self.assertFalse(flt(generated.get("rate")))
 		self.assertEqual(generated.previous_qty, 0.0)
 		self.assertIn(("MANUAL", "Manual row"), rows)
 		self.assertNotIn(("OLD", "Stale row"), rows)
@@ -388,7 +397,88 @@ class TestDailyMonitoring(FrappeTestCase):
 			_calculate_sub_amount_row(row)
 		_build_detail_revenue(doc)
 		bill_8 = [row for row in doc.detail_revenue if row.bill_no == "Bill 8"]
-		self.assertEqual(sum(row.current_amount for row in bill_8), 1862.2)
+		self.assertEqual(sum(row.current_amount for row in bill_8), 1200.0)
+
+	def test_sub_work_on_a_pay_item_is_progress_and_expense_not_sub_income(self):
+		"""A subcontractor machine on a pay item: qty in Physical Progress at the pay item's rate
+		(revenue), qty x subcontract rate in Sub Expense (cost), nothing in Sub Income."""
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.set(
+			"daily_sub_work_evaluation",
+			[
+				frappe._dict(subcontractor="SUB-1", task="TASK-BF", activity="Backfill", unit="M3", oid="Operational", actual_qty=10, price_share=45, revenue_rate=89),
+				frappe._dict(subcontractor="SUB-1", task="TASK-BF", activity="Backfill", unit="M3", oid="Operational", actual_qty=20, price_share=48, revenue_rate=89),
+				frappe._dict(subcontractor="SUB-1", task="TASK-BF", activity="Backfill", unit="M3", oid="Idle", actual_qty=99, price_share=45),
+			],
+		)
+		doc.set(
+			"daily_sub_expense",
+			[
+				frappe._dict(subcontractor="SUB-1", activity="Backfill", fuel_deduction_current=100, remarks="typed"),
+				frappe._dict(subcontractor="MANUAL", activity="Typed", rate=5, this_period_qty=2),
+			],
+		)
+		with patch(f"{DM}._previous_sub_income_quantities", return_value={}):
+			_build_sub_income_from_sub_work_evaluation(doc)
+			_build_sub_expense_from_sub_work_evaluation(doc)
+		self.assertEqual(len(doc.get("daily_sub_income") or []), 0)
+		expense = {(row.subcontractor, row.activity): row for row in doc.daily_sub_expense}
+		generated = expense[("SUB-1", "Backfill")]
+		self.assertEqual(generated.this_period_qty, 30.0)
+		self.assertEqual(generated.rate, 47.0)  # (10 x 45 + 20 x 48) / 30
+		self.assertEqual(generated.fuel_deduction_current, 100)
+		self.assertEqual(generated.remarks, "typed")
+		self.assertIn(("MANUAL", "Typed"), expense)
+		_calculate_sub_amount_row(generated, True)
+		self.assertEqual(generated.current_amount, 1410.0)
+		self.assertEqual(generated.net_current_amount, 1310.0)
+
+		with patch("frappe.get_all", return_value=[frappe._dict(name="TASK-BF", custom_unit_rate=89)]):
+			_build_physical_progress_from_machinery_evaluation(doc)
+		self.assertEqual(len(doc.daily_progress), 1)
+		self.assertEqual(doc.daily_progress[0].task, "TASK-BF")
+		self.assertEqual(doc.daily_progress[0].executed_qty, 30.0)
+
+	def test_time_status_and_project_detail(self):
+		"""Excel Pro.Info: elapsed = report date - commencement; % = elapsed ÷ revised duration."""
+		doc = frappe.new_doc("Daily Monitoring")
+		doc.project = "PROJ-X"
+		doc.report_date = "2021-07-17"
+		doc.contract_amount = 706719311.58
+		doc.variation_amount = -6850166.93
+		doc.set(
+			"income_expense_summary",
+			[frappe._dict(section="Total", previous_plan_amount=800, current_plan_amount=200, previous_income_amount=900, current_income_amount=150, previous_expense_amount=500, current_expense_amount=100)],
+		)
+		time = frappe._dict(
+			handover_date=None,
+			commencement_date="2018-10-08",
+			original_duration_days=1095,
+			time_extension_days=0,
+			revised_duration_days=1095,
+			completion_date="2021-10-07",
+		)
+		with patch(f"{DM}._contract_time", return_value=time):
+			_set_time_status(doc)
+			self.assertEqual(doc.elapsed_days, 1013)
+			self.assertEqual(doc.remaining_days, 82)
+			self.assertEqual(doc.time_elapsed_pct, 92.51)
+			html = render_project_detail(doc)
+		self.assertIn("PROJECT GENERAL INFORMATION", html)
+		self.assertIn("1,013", html)
+		self.assertIn("92.51%", html)
+		self.assertIn("1,050.00", html)  # executed to date
+
+	def test_sub_revenue_rate(self):
+		tasks = {"TASK-BF": frappe._dict(custom_unit_rate=195)}
+		operations = {"TASK-BF": [frappe._dict(machinery="Dump Truck", price_share=66.11)]}
+		row = frappe._dict(task="TASK-BF", oid="Operational", machinery="dump truck ")
+		self.assertEqual(sub_revenue_rate(row, tasks, operations), 66.11)
+		row.machinery = "Grader"
+		self.assertEqual(sub_revenue_rate(row, tasks, operations), 195.0)
+		row.oid = "Idle"
+		self.assertEqual(sub_revenue_rate(row, tasks, operations), 0.0)
+		self.assertEqual(sub_revenue_rate(frappe._dict(oid="Operational"), tasks, operations), 0.0)
 
 	def test_deleted_sub_income_row_is_not_recreated(self):
 		doc = frappe.new_doc("Daily Monitoring")

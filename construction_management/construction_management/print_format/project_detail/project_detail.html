@@ -1,0 +1,37 @@
+{#- Excel "Pro.Info" sheet (project general information). The body is the shared template
+    construction_management/templates/project_detail.html, the same one the Project Detail tab
+    shows; this format adds the letter head and the signatures (KLC print style). -#}
+{%- set report = project_detail_report(doc) -%}
+{%- set for_print = True -%}
+
+{% if letter_head and not no_letterhead -%}
+{% if print_settings.repeat_header_footer %}
+   <br>  <div class="letter-head">{{ letter_head }}</div>
+{%- endif %}{%- endif %}
+{%- macro signer(label, user) -%}
+{% set u = frappe.db.get_value("User", user, ["full_name", "attach_signature"], as_dict=True) if user else None %}
+<div class="s1">
+	<div style="display:flex; align-items:center;"><p>{{ label }}: </p><b>{{ u.full_name if u else "" }}</b></div>
+	<div style="display:flex;">
+		<p><b>{{ _("Signature") }}</b></p>
+		<div style="text-align:center;">
+			{% if u and u.attach_signature %}<img src="{{ u.attach_signature }}" style="height:45px;">
+			{% else %}<div style="border-bottom:1px solid #000; width:100px; height:28px;"></div>{% endif %}
+		</div>
+	</div>
+</div>
+{%- endmacro -%}
+
+<style>
+	@page { size: A4 portrait; }
+	.pdi-sign { display: flex; justify-content: space-between; text-align: center; padding: 26px 10px 0; font-family: 'Times New Roman', Times, serif; font-size: 10px; }
+	.pdi-sign p { margin: 0 4px 0 0; }
+</style>
+
+{% include "construction_management/templates/project_detail.html" %}
+
+<div class="pdi-sign">
+	{{ signer(_("Prepared By"), doc.prepared_by) }}
+	{{ signer(_("Checked By"), doc.checked_by) }}
+	{{ signer(_("Approved By"), doc.approved_by) }}
+</div>

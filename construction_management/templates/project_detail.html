@@ -1,0 +1,112 @@
+{#- Excel "Pro.Info" sheet of the daily report: project general information. Used by the Daily
+    Monitoring Project Detail tab (get_project_detail_html) and the "Project Detail" print format.
+    Needs `doc` and `report` = project_detail_report(doc). -#}
+{%- macro n(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}{% endif %}{%- endmacro -%}
+{%- macro d(value) -%}{% if value is number %}{{ "{:,}".format(value) }}{% endif %}{%- endmacro -%}
+{%- macro p(value) -%}{% if value is number %}{{ "{:,.2f}".format(value) }}%{% endif %}{%- endmacro -%}
+{%- macro dt(value) -%}{{ frappe.utils.formatdate(value) if value else "" }}{%- endmacro -%}
+<style>
+	.pdi { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; font-size: 11px; }
+	.pdi table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+	.pdi td, .pdi th { border: 1px solid #000; padding: 3px 5px; vertical-align: middle; }
+	.pdi th { background: #d9e1f2; text-align: center; font-weight: bold; }
+	.pdi .r { text-align: right; white-space: nowrap; }
+	.pdi .c { text-align: center; width: 4%; }
+	.pdi .b { font-weight: bold; }
+	.pdi .sec td { background: #cc99ff; font-weight: bold; text-align: center; }
+	.pdi .head { text-align: center; font-weight: bold; }
+	.pdi .head .t1 { font-size: 15px; }
+	.pdi .head .t2 { font-size: 12px; }
+	.pdi .head .t3 { font-size: 13px; text-decoration: underline; margin: 4px 0 8px; }
+	.pdi .pair { display: flex; gap: 10px; align-items: flex-start; }
+	.pdi .pair > table { flex: 1; }
+	.pdi .note { font-size: 10px; font-style: italic; }
+</style>
+<div class="pdi">
+	<div class="head">
+		<div class="t1">{{ doc.contractor or doc.company or "" }}</div>
+		<div class="t2">{{ _("Planning, Monitoring and Evaluation Report") }}</div>
+		<div class="t3">{{ _("PROJECT GENERAL INFORMATION") }}</div>
+	</div>
+	<table>
+		<tr><td class="b" style="width:40%">{{ _("Reporting Period:- From") }}</td>
+			<td class="b">{{ dt(doc.reporting_from or doc.report_date) }}</td>
+			<td class="b c">{{ _("to") }}</td>
+			<td class="b">{{ dt(doc.reporting_to or doc.report_date) }}</td></tr>
+	</table>
+
+	<table>
+		<tr class="sec"><td colspan="3">{{ _("PROJECT INFORMATION") }}</td></tr>
+		<tr><td class="c">1</td><td style="width:40%">{{ _("PROJECT NAME") }} :</td><td class="b">{{ doc.project_name or doc.project or "" }}</td></tr>
+		<tr><td class="c">2</td><td>{{ _("LOCATION") }} :</td><td class="b">{{ doc.location or "" }}</td></tr>
+		<tr><td class="c">3</td><td>{{ _("CLIENT") }} :</td><td class="b">{{ doc.client or "" }}</td></tr>
+		<tr><td class="c">4</td><td>{{ _("CONSULTANT") }} :</td><td class="b">{{ doc.consultant or "" }}</td></tr>
+		<tr class="sec"><td colspan="3">{{ _("CONTRACT INFORMATION") }}</td></tr>
+		<tr><td class="c">5</td><td>{{ _("ORIGINAL CONTRACT AMOUNT") }} :</td><td class="r">{{ n(doc.contract_amount or 0) }}</td></tr>
+		<tr><td class="c">6</td><td>{{ _("SUPPLEMENTARY AGREEMENT") }} :</td><td class="r">{{ n(doc.supplementary_agreement or 0) }}</td></tr>
+		<tr><td class="c">7</td><td>{{ _("TOTAL VARIATION AMOUNT") }} :</td><td class="r">{{ n(doc.variation_amount or 0) }}</td></tr>
+		<tr><td class="c">8</td><td class="b">{{ _("REVISED TOTAL CONTRACT AMOUNT") }} :</td><td class="r b">{{ n(report.revised_contract) }}</td></tr>
+		<tr><td class="c">9</td><td>{{ _("PROJECT HAND OVERING DATE") }} :</td><td class="r">{{ dt(report.time.handover_date) }}</td></tr>
+		<tr><td class="c">10</td><td>{{ _("COMMENCEMENT DATE") }} :</td><td class="r">{{ dt(doc.commencement_date) }}</td></tr>
+		<tr><td class="c">11</td><td>{{ _("ORIGINAL CONTRACT DURATION, CAL. DAYS") }} :</td><td class="r">{{ d(doc.original_duration_days or 0) }}</td></tr>
+		<tr><td class="c">12</td><td>{{ _("TIME EXTENSION APPROVED TO DATE, CAL. DAYS") }} :</td><td class="r">{{ d(doc.time_extension_days or 0) }}</td></tr>
+		<tr><td class="c">13</td><td>{{ _("REVISED TOTAL CONTRACT DURATION, CAL. DAYS") }} :</td><td class="r">{{ d(doc.revised_duration_days or 0) }}</td></tr>
+		<tr><td class="c">14</td><td>{{ _("COMPLETION DATE") }} :</td><td class="r">{{ dt(doc.completion_date) }}</td></tr>
+	</table>
+
+	<table>
+		<tr class="sec"><td colspan="5">{{ _("PERFORMANCE OVERVIEW") }}</td></tr>
+		<tr><th class="c"></th><th style="width:36%"></th><th>{{ _("PREVIOUS EXECUTION (AMOUNT)") }}</th>
+			<th>{{ _("THIS PERIOD'S EXECUTION (AMOUNT)") }}</th><th>{{ _("EXECUTION TO DATE (AMOUNT)") }}</th></tr>
+		{%- set ns = namespace(i=15) %}
+		{%- for label, t in [(_("PLANNED"), report.planned), (_("EXECUTED"), report.executed), (_("EXPENSE"), report.expense)] %}
+		<tr><td class="c">{{ ns.i }}</td><td class="b">{{ label }}</td>
+			<td class="r">{{ n(t.previous) }}</td><td class="r">{{ n(t.current) }}</td><td class="r">{{ n(t.to_date) }}</td></tr>
+		{%- set ns.i = ns.i + 1 %}
+		{%- endfor %}
+		{%- for row in report.performance %}
+		<tr><td class="c">{{ ns.i }}</td><td>{{ row.label }}</td>
+			<td class="r">{{ p(row.previous) }}</td><td class="r">{{ p(row.current) }}</td><td class="r">{{ p(row.to_date) }}</td></tr>
+		{%- set ns.i = ns.i + 1 %}
+		{%- endfor %}
+		<tr><td class="c">{{ ns.i }}</td><td>{{ _("NEXT PERIOD PLANNED AMOUNT") }}</td><td colspan="3" class="r">{{ n(report.next_planned) }}</td></tr>
+	</table>
+
+	<div class="pair">
+		<table>
+			<tr class="sec"><td colspan="3">{{ _("TIME STATUS") }}</td></tr>
+			<tr><th class="c"></th><th>{{ _("Description") }}</th><th>{{ _("Duration") }}</th></tr>
+			<tr><td class="c">23</td><td>{{ _("REVISED CONTRACT IN DAYS") }}</td><td class="r">{{ d(doc.revised_duration_days or 0) }}</td></tr>
+			<tr><td class="c">24</td><td>{{ _("ELAPSED IN DAYS") }}</td><td class="r">{{ d(doc.elapsed_days or 0) }}</td></tr>
+			<tr><td class="c">25</td><td>{{ _("REMAINING IN DAYS") }}</td><td class="r">{{ d(doc.remaining_days or 0) }}</td></tr>
+			<tr><td class="c">26</td><td class="b">{{ _("% OF TIME ELAPSED") }}</td><td class="r b">{{ p(doc.time_elapsed_pct or 0) }}</td></tr>
+		</table>
+		<table>
+			<tr class="sec"><td colspan="3">{{ _("ADVANCE PAYMENT STATUS") }}</td></tr>
+			<tr><th class="c"></th><th>{{ _("Description") }}</th><th>{{ _("Amount") }}</th></tr>
+			<tr><td class="c">27</td><td>{{ _("AMOUNT RECEIVED EXCLUDING VAT") }}</td><td class="r">{{ n(report.advance_received) }}</td></tr>
+			<tr><td class="c">28</td><td>{{ _("AMOUNT REPAID") }}</td><td class="r">{{ n(report.advance_repaid) }}</td></tr>
+			<tr><td class="c">29</td><td class="b">{{ _("REPAYMENT BALANCE") }}</td><td class="r b">{{ n(report.advance_balance) }}</td></tr>
+		</table>
+	</div>
+
+	<div class="pair">
+		<table>
+			<tr class="sec"><td colspan="3">{{ _("ACCOMPLISHMENT VS TIME STATUS") }}</td></tr>
+			<tr><th class="c"></th><th>{{ _("Description") }}</th><th>{{ _("Percentage") }}</th></tr>
+			<tr><td class="c">30</td><td>{{ _("EXECUTED Vs CONTRACT") }}</td><td class="r">{{ p(report.executed_vs_contract) }}</td></tr>
+			<tr><td class="c">31</td><td>{{ _("% OF TIME ELAPSED") }}</td><td class="r">{{ p(report.time_elapsed_pct) }}</td></tr>
+			<tr><td class="c">32</td><td class="b">{{ _("DIFFERENCE") }}</td><td class="r b">{{ p(report.time_difference) }}</td></tr>
+		</table>
+		<table>
+			<tr class="sec"><td colspan="3">{{ _("PAYMENT STATUS") }}</td></tr>
+			<tr><th class="c"></th><th>{{ _("Description") }}</th><th>{{ _("Amount / Percentage") }}</th></tr>
+			<tr><td class="c">33</td><td>{{ _("VALUATED UP TO") }}</td>
+				<td class="r">{% if report.ipc %}{{ dt(report.ipc.to_date) }} (IPC {{ report.ipc.ipc_no }}){% endif %}</td></tr>
+			<tr><td class="c">34</td><td>{{ _("GROSS (TO DATE)") }}</td><td class="r">{{ n(report.gross_to_date) }}</td></tr>
+			<tr><td class="c">35</td><td>{{ _("NET (TO DATE)") }}</td><td class="r">{{ n(report.net_to_date) }}</td></tr>
+			<tr><td class="c">36</td><td class="b">{{ _("IN PERCENT") }}</td><td class="r b">{{ p(report.gross_pct) }}</td></tr>
+		</table>
+	</div>
+	<div class="note">{{ _("NOTE: All amounts are before VAT. Planned, executed and expense come from the Income Expense Summary; advance and payment status from the latest submitted Interim Payment Certificate up to the report date.") }}</div>
+</div>

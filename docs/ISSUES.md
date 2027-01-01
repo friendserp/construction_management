@@ -267,6 +267,7 @@ What already matches: Work Evaluation hours by status and reason code, the OID b
   - Ours keeps structure income on the hard-coded "Bill 6/7" (DM-11), with manpower / material as quantities only.
 - [ ] **XL-7 (P1) Overhead base.** The Excel's 11 % excludes item 9 (Miscellaneous); ours includes every leaf.
 - [ ] **XL-8 (P1) Subcontractor expense is linked.** "Sub Expense" qty = the "Sub Income" qty of the same line × the subcontractor rate (e.g. earn 89, pay 45 per m³). "St. Sub Expense" qty comes from the structure crews' executed qty. Ours: both typed by hand.
+  - ✅ 2027-01-01 (Sub Expense part): Sub Work Evaluation rows on a pay item count in Physical Progress / Detail Revenue at the pay item's rate (or the operation share of the machine type), and qty × the typed Subcontract Rate builds Sub Expense → Detail Expense. Still typed: St. Sub Expense.
 - [ ] **XL-9 (P2) Manpower.**
   - The Excel splits Permanent / Temporary × Direct / Indirect, built from payroll sheets per site.
   - Temporary gross = daily salary × qty + overtime, with **no pension**. Permanent daily gross = monthly salary ÷ 26 + allowances ÷ 26 + 11 % pension.

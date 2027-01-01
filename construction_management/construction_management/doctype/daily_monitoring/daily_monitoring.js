@@ -513,9 +513,9 @@ const TABLE_HTML_LAYOUTS = {
 	sub_work_evaluation_html: {
 		title: "Work Evaluation - Subcontractor",
 		table: "daily_sub_work_evaluation",
-		groups: ["", "", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
-		columns: ["No.", "Subcontractor", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Price Share", "Actual Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
-		fields: [{ text: true, compute: (row) => (row.s_no ? String(row.s_no) : "") }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
+		groups: ["", "", "", "", "", "", "Station", "Station", "Time", "Time", "", "Idle Hr.", "Down Hr.", "", "", "", "", "", "Subcontract", "Subcontract", "Revenue", "Revenue", "", "", "", "", "", "", "", ""],
+		columns: ["No.", "Subcontractor", "Type", "Owner", "PN", "Activity Description If Operational or Machinary Status If Idle or Down", "Starting", "Ending", "Starting", "Ending", "OH", "Total", "Total", "Mobl", "Total Hour", "Planned Hour", "Unit", "Actual Qty.", "Rate", "Amount", "Rate (Pay Item)", "Amount", "Expected Qty.", "Expected Amount", "Sta. out put (per hr)", "Actual out put (per hr)", "Efficiency with respect to sta.", "Availability", "Util.", "Remark and any reason for idle & down"],
+		fields: [{ text: true, compute: (row) => (row.s_no ? String(row.s_no) : "") }, "subcontractor", "machinery", "ownership", PLATE_FIELD, { compute: machinery_activity_description }, "station_start", "station_end", "start_time", "end_time", { compute: machinery_operating_hours }, { compute: machinery_idle_hours }, { compute: machinery_down_hours }, { compute: machinery_mobilization_hours }, { compute: machinery_total_hours }, "planned_hour", "unit", "actual_qty", "price_share", "amount", "revenue_rate", "revenue_amount", "expected_qty", "expected_amount", "standard_output", "output_per_hr", PCT_FIELD("efficiency_pct"), PCT_FIELD("availability_pct"), PCT_FIELD("utilization_pct"), "remarks"],
 		merge: {
 			columns: [0, 1, 2, 3, 4, 15],
 			tail_columns: [3, 2],
@@ -847,6 +847,7 @@ frappe.ui.form.on("Daily Monitoring", {
 	},
 
 	refresh(frm) {
+		ensure_table_styles();
 		frm.add_custom_button(
 			__("Load Planned Day"),
 			() => load_planned_day(frm),
@@ -1783,7 +1784,13 @@ function fetch_machinery_evaluation_task_values(frm, cdt, cdn) {
 				row.price_share = null;
 			}
 			row.unit = value_or(row.unit, task.custom_unit);
-			row.price_share = value_or(row.price_share, task.custom_unit_rate);
+			if (cdt === "Daily Monitoring Sub Work Evaluation") {
+				// What the client pays for the qty; the operation share of the machine type
+				// (when the pay item has operations) replaces it on save.
+				row.revenue_rate = flt(task.custom_unit_rate);
+			} else {
+				row.price_share = value_or(row.price_share, task.custom_unit_rate);
+			}
 			refresh_child_row(frm, cdt, cdn);
 			recalculate_all(frm);
 		});
@@ -2199,7 +2206,10 @@ function calc_sub_work_evaluation_row(row) {
 	if (oid !== "Idle") row.idle_reason = null;
 	if (oid !== "Down") row.down_reason = null;
 	if (oid !== "Operational") row.task = null;
+	if (oid !== "Operational" || !row.task) row.revenue_rate = 0;
+	// price_share = subcontract rate (Sub Expense); revenue_rate = pay item rate (Physical Progress).
 	row.amount = flt(flt(row.actual_qty) * flt(row.price_share), 2);
+	row.revenue_amount = flt(flt(row.actual_qty) * flt(row.revenue_rate), 2);
 	row.output_per_hr = flt(row.operating_hr)
 		? flt(flt(row.actual_qty) / flt(row.operating_hr), 4)
 		: 0;
@@ -2552,9 +2562,45 @@ function render_manpower_payroll(frm, force) {
 // DR Summary tab = Excel "DR Summery" sheet, rendered on the server from the form's current values
 // (dr_summary_report + templates/dr_summary.html), the same template as the print format.
 function render_dr_summary(frm) {
+	render_project_detail(frm);
 	if (!frm.get_field("dr_summary_html")) return;
 	clearTimeout(frm.__dm_dr_timer);
 	frm.__dm_dr_timer = setTimeout(() => load_dr_summary(frm), 600);
+}
+
+// Project Detail tab = Excel "Pro.Info" sheet (project_detail_report + templates/project_detail.html),
+// the same template as the "Project Detail" print format. Rendered with the DR Summary.
+function render_project_detail(frm) {
+	if (!frm.get_field("project_detail_html")) return;
+	clearTimeout(frm.__dm_pd_timer);
+	frm.__dm_pd_timer = setTimeout(() => load_project_detail(frm), 600);
+}
+
+function load_project_detail(frm) {
+	const field = frm.get_field("project_detail_html");
+	if (!field || !frm.doc || frm.doc.doctype !== "Daily Monitoring" || !frm.doc.project) return;
+	const seq = (frm.__dm_pd_seq = (frm.__dm_pd_seq || 0) + 1);
+	frappe
+		.call({ method: `${NS}.get_project_detail_html`, type: "POST", args: { doc: frm.doc } })
+		.then((r) => {
+			if (seq !== frm.__dm_pd_seq || !frm.doc) return;
+			const html = r.message || "";
+			frm.__dm_pd_html = html;
+			const esc = frappe.utils.escape_html;
+			set_html_content(
+				field,
+				`<div class="dm-dr-toolbar" style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px">
+					<button class="btn btn-default btn-xs" data-dm-pd="print">${frappe.utils.icon("printer", "xs")} ${esc(__("Print"))}</button>
+				</div>
+				<div class="dm-dr-paper" style="background:#fff;padding:10px;border:1px solid var(--border-color);border-radius:6px;max-width:900px">${html}</div>`
+			);
+			field.$wrapper
+				.find('[data-dm-pd="print"]')
+				.off("click")
+				.on("click", () =>
+					print_dm_sheet(frm, "Project Detail", __("Project Detail"), frm.__dm_pd_html, "A4 portrait")
+				);
+		});
 }
 
 function load_dr_summary(frm) {
@@ -2578,18 +2624,20 @@ function load_dr_summary(frm) {
 			field.$wrapper
 				.find('[data-dm-dr="print"]')
 				.off("click")
-				.on("click", () => print_dr_summary(frm));
+				.on("click", () =>
+					print_dm_sheet(frm, "Daily Report Summary", __("DR Summary"), frm.__dm_dr_html, "A4 landscape")
+				);
 		});
 }
 
-function print_dr_summary(frm) {
-	// A submitted report prints through the "Daily Report Summary" format (letter head, signatures);
-	// a draft is printed straight from the tab, as the site does not allow printing drafts.
+function print_dm_sheet(frm, print_format, title, html, page) {
+	// A submitted report prints through its print format (letter head, signatures); a draft is
+	// printed straight from the tab, as the site does not allow printing drafts.
 	if (frm.doc.docstatus === 1) {
 		const params = new URLSearchParams({
 			doctype: frm.doctype,
 			name: frm.doc.name,
-			format: "Daily Report Summary",
+			format: print_format,
 			no_letterhead: 0,
 		});
 		window.open(`/printview?${params.toString()}`, "_blank");
@@ -2601,10 +2649,10 @@ function print_dr_summary(frm) {
 		return;
 	}
 	win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
-		<title>${frappe.utils.escape_html(__("DR Summary") + " " + (frm.doc.name || ""))}</title>
-		<style>@page { size: A4 landscape; margin: 8mm; } body { margin: 0; }
+		<title>${frappe.utils.escape_html(title + " " + (frm.doc.name || ""))}</title>
+		<style>@page { size: ${page}; margin: 8mm; } body { margin: 0; }
 		.drs tr, .drs td { page-break-inside: avoid; } .drs thead { display: table-header-group; }</style>
-		</head><body>${frm.__dm_dr_html || ""}</body></html>`);
+		</head><body>${html || ""}</body></html>`);
 	win.document.close();
 	win.focus();
 	setTimeout(() => win.print(), 300);
@@ -2841,7 +2889,12 @@ function build_progress_from_machinery_evaluation(frm) {
 	// records its own output on its operation: executed qty = Σ (actual qty × price share)
 	// ÷ pay item unit rate (plain sum when the pay item has no operations). Other tasks'
 	// rows, planned qty and the Task unit rate are kept. Mirrors the Python version.
-	const evaluation_rows = (frm.doc.daily_machinery_evaluation || []).filter((row) => row.task);
+	// Subcontractor machines count like our own at the pay item's rate (revenue_rate); what we
+	// pay them goes to Sub Expense.
+	const sub_rows = (frm.doc.daily_sub_work_evaluation || [])
+		.filter((row) => row.task && String(row.oid || "Operational") === "Operational")
+		.map((row) => ({ task: row.task, unit: row.unit, actual_qty: row.actual_qty, price_share: row.revenue_rate }));
+	const evaluation_rows = (frm.doc.daily_machinery_evaluation || []).filter((row) => row.task).concat(sub_rows);
 	if (!evaluation_rows.length) return;
 	const grouped = {};
 	evaluation_rows.forEach((row) => {
@@ -2938,25 +2991,20 @@ function set_sub_income_deleted_keys(frm, keys) {
 
 function build_sub_income_from_sub_work_evaluation(frm) {
 	const groups = {};
+	// Work on a pay item counts in Physical Progress; only other subcontractor work is Sub
+	// Income, at the rate typed there (the Subcontract Rate is what we pay). Mirrors the Python.
 	(frm.doc.daily_sub_work_evaluation || []).forEach((source) => {
-		if (String(source.oid || "Operational") !== "Operational") return;
+		if (String(source.oid || "Operational") !== "Operational" || source.task) return;
 		const subcontractor = source.subcontractor;
-		const activity = source.activity || source.task;
+		const activity = source.activity;
 		if (!subcontractor || !activity) return;
 		const key = sub_income_match_key(subcontractor, activity);
 		if (!groups[key]) {
-			groups[key] = {
-				subcontractor,
-				activity,
-				uom: source.unit,
-				rate: flt(source.price_share),
-				this_period_qty: 0,
-			};
+			groups[key] = { subcontractor, activity, uom: source.unit, this_period_qty: 0 };
 		}
 		const group = groups[key];
 		group.this_period_qty = flt(group.this_period_qty + flt(source.actual_qty), 4);
 		group.uom = group.uom || source.unit;
-		if (!flt(group.rate)) group.rate = flt(source.price_share);
 	});
 
 	const existing = frm.doc.daily_sub_income || [];
@@ -2982,9 +3030,6 @@ function build_sub_income_from_sub_work_evaluation(frm) {
 		values.this_period_qty = group.this_period_qty;
 		values.source_row = SUB_INCOME_SOURCE;
 		if (!values.uom) values.uom = group.uom;
-		if (values.rate === undefined || values.rate === null || values.rate === "") {
-			values.rate = group.rate;
-		}
 		result.push(values);
 		synced.add(key);
 	});
@@ -3002,6 +3047,56 @@ function build_sub_income_from_sub_work_evaluation(frm) {
 	});
 
 	set_table(frm, "daily_sub_income", result);
+}
+
+function build_sub_expense_from_sub_work_evaluation(frm) {
+	// XL-8: what we pay the subcontractor, per subcontractor and activity: qty = Σ actual qty,
+	// rate = the Subcontract Rate (qty-weighted). Typed rows, fuel deductions and remarks are kept;
+	// previous qty is set on save. Mirrors _build_sub_expense_from_sub_work_evaluation.
+	const groups = {};
+	(frm.doc.daily_sub_work_evaluation || []).forEach((source) => {
+		if (String(source.oid || "Operational") !== "Operational") return;
+		const subcontractor = source.subcontractor;
+		const activity = source.activity || source.task;
+		if (!subcontractor || !activity) return;
+		const key = sub_income_match_key(subcontractor, activity);
+		const group =
+			groups[key] ||
+			(groups[key] = { subcontractor, activity, uom: source.unit, qty: 0, amount: 0, rate: 0 });
+		const qty = flt(source.actual_qty);
+		group.qty += qty;
+		group.amount += qty * flt(source.price_share);
+		group.rate = group.rate || flt(source.price_share);
+		group.uom = group.uom || source.unit;
+	});
+	const existing = frm.doc.daily_sub_expense || [];
+	if (!Object.keys(groups).length && !existing.some((row) => row.source_row === SUB_INCOME_SOURCE)) return;
+	const by_key = {};
+	existing.forEach((row) => {
+		const key = sub_income_match_key(row.subcontractor, row.activity);
+		if (!(key in by_key)) by_key[key] = row;
+	});
+	const result = [];
+	Object.entries(groups).forEach(([key, group]) => {
+		const values = Object.assign({}, by_key[key] || {});
+		const rate = flt(group.qty) ? flt(group.amount / group.qty, 4) : flt(group.rate);
+		values.subcontractor = group.subcontractor;
+		values.activity = group.activity;
+		values.this_period_qty = flt(group.qty, 4);
+		values.source_row = SUB_INCOME_SOURCE;
+		if (rate || values.rate === undefined || values.rate === null || values.rate === "") values.rate = rate;
+		if (!values.uom) values.uom = group.uom;
+		if (values.previous_qty === undefined || values.previous_qty === null || values.previous_qty === "") {
+			values.previous_qty = 0;
+		}
+		result.push(values);
+	});
+	existing.forEach((row) => {
+		const key = sub_income_match_key(row.subcontractor, row.activity);
+		if (key in groups || row.source_row === SUB_INCOME_SOURCE) return;
+		result.push(Object.assign({}, row));
+	});
+	set_table(frm, "daily_sub_expense", result);
 }
 
 function calculate_source_rows(frm) {
@@ -3022,6 +3117,7 @@ function calculate_source_rows(frm) {
 	set_machine_availability(frm.doc.daily_machinery_evaluation, "availability_master_pct");
 	set_machine_availability(frm.doc.daily_sub_work_evaluation, "availability_pct", (row) => row.subcontractor || "");
 	build_sub_income_from_sub_work_evaluation(frm);
+	build_sub_expense_from_sub_work_evaluation(frm);
 	build_oid_rows(frm);
 	merge_oid_hours_into_equipment(frm);
 	(frm.doc.daily_equipment || []).forEach(calc_equipment_row);
@@ -3983,7 +4079,7 @@ function recalculate_totals(frm) {
 	frm.doc.total_planned_amount = planned;
 	frm.doc.total_actual_amount = executed;
 	frm.doc.total_structure_income = sum_rows(frm.doc.daily_structure_income, "amount");
-	frm.doc.total_sub_work_revenue = sum_rows(frm.doc.daily_sub_work_evaluation, "amount");
+	frm.doc.total_sub_work_revenue = sum_rows(frm.doc.daily_sub_work_evaluation, "revenue_amount");
 	frm.doc.total_structure_income_sub = sum_rows(frm.doc.daily_structure_income_sub, "amount");
 	frm.doc.total_sub_income = sum_rows(frm.doc.daily_sub_income, "current_amount");
 	frm.doc.total_expense_amount = expense;
@@ -4042,6 +4138,15 @@ function set_html_content(field, html) {
 	field.__dm_last_html = html;
 	const scrollable = `<div style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch">${html}</div>`;
 	if (field.df) field.df.options = scrollable;
+	// ControlHTML.refresh_input runs df.options through frappe.render (the microtemplate engine), which
+	// cannot compile finished HTML with several single quotes (e.g. the DR Summary's 'Times New Roman')
+	// and logs "Error in Template" on every refresh / save. This content is final HTML: show it as is.
+	if (!field.__dm_raw_content && typeof field.get_content === "function") {
+		field.get_content = function () {
+			return (this.df && this.df.options) || "";
+		};
+		field.__dm_raw_content = true;
+	}
 	if (typeof field.html === "function") field.html(scrollable);
 	else if (field.$wrapper) field.$wrapper.html(scrollable);
 }
@@ -4145,11 +4250,51 @@ const DM_TABLE_CSS = `
 [data-theme="dark"] .dm-table tr.dm-total td { background: #1d3326; color: #bfe6cc; }
 `;
 
+// Tab colours of the field Excel (DR-Oblo Dermi workbook): the tabs are in the same order as its
+// sheets (daily_monitoring.json field_order) and carry the sheet's tab colour.
+const DM_TAB_COLORS = {
+	project_detail_tab: "#CC99FF", // Pro.Info
+	plan_tab: "#AD8503", // Plan vs Accom.
+	payment_tab: "#CC99FF", // Paym. vs Accom.
+	income_summary_tab: "#00FFFF", // Inco. Exp. Summ.
+	detail_expense_tab: "#CC99FF",
+	detail_revenue_tab: "#CC99FF",
+	machinery_evaluation_tab: "#FFC000", // WE-CL
+	sub_work_evaluation_tab: "#FFC000", // WE-<subcontractor>
+	dr_summary_tab: "#8DB4E2", // DR Summery
+	oid_tab: "#FFFF00",
+	equipment_tab: "#CC99FF",
+	fuel_tab: "#CC99FF",
+	subcontract_tab: "#CC99FF", // Sub Contractor
+	manpower_tab: "#66FF33", // ManPower Cost Report
+	service_tab: "#CC99FF",
+	material_tab: "#FFFF00",
+	direct_manpower_tab: "#A3F50F", // Tem-<site>
+	indirect_manpower_tab: "#A3F50F", // Perm-<site>
+	progress_tab: "#C0504D", // Physical P.Report
+	structure_income_tab: "#66FF33", // Str. Income Amt.
+	sub_expense_tab: "#00B050",
+	sub_income_tab: "#00B0F0",
+	st_sub_expense_tab: "#FFFF00",
+	rcp_tab: "#FF0000", // Pipe Pro. Sum / RCP Prodn.
+	issue_tab: "#CC99FF", // Accident / Mobli. Report / Problems
+};
+
+function dm_tab_css() {
+	return Object.entries(DM_TAB_COLORS)
+		.map(([fieldname, color]) => {
+			const sel = `.form-tabs .nav-link#daily-monitoring-${fieldname}-tab`;
+			return `${sel} { background: color-mix(in srgb, ${color} 28%, transparent); box-shadow: inset 0 -3px 0 ${color}; border-radius: 6px 6px 0 0; margin-right: 2px; }
+${sel}.active { background: color-mix(in srgb, ${color} 55%, transparent); box-shadow: inset 0 -3px 0 ${color}, inset 0 0 0 1px ${color}; }`;
+		})
+		.join("\n");
+}
+
 function ensure_table_styles() {
 	if (document.getElementById("dm-table-styles")) return;
 	const style = document.createElement("style");
 	style.id = "dm-table-styles";
-	style.textContent = DM_TABLE_CSS;
+	style.textContent = DM_TABLE_CSS + dm_tab_css();
 	document.head.appendChild(style);
 }
 

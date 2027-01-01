@@ -91,6 +91,7 @@ jinja = {
 	"methods": [
 		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.dr_summary_blocks",
 		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.dr_summary_report",
+		"construction_management.construction_management.doctype.daily_monitoring.daily_monitoring.project_detail_report",
 	],
 }
 # jinja = {
